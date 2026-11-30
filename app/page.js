@@ -154,7 +154,7 @@ export default function CaseLawLibrary() {
       )
     ),
     h('main', { style: { maxWidth: '1000px', margin: '0 auto', padding: '24px 20px' } },
-Use code with caution.
+
 h('section', { style: { background: '#fff', padding: '18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '24px' } },
 h('div', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
 h('input', {
