@@ -93,26 +93,87 @@ export default function CaseLawLibrary() {
 
   async function handleAutoSearch(e) {
     e.preventDefault();
+    const q = onlineQuery.trim();
+    if (!q) return;
     if (!isOnline) {
       alert('Internet connection required for automated online court search.');
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch('/api/search-judgments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: onlineQuery, search_type: searchType })
-      });
-      const data = await res.json();
-      if (data.cases?.length) {
-        await saveCasesEverywhere(data.cases);
-        alert('Saved ' + data.cases.length + ' new judgments permanently!');
+      const found = new Array();
+      const seen = new Set();
+
+      // 1. Full-index search across all 1,414 Supreme Court of Pakistan Judgments
+      const scpUrl =
+        'https://huggingface.co' +
+        '&config=default&split=train&query=' + encodeURIComponent(q) + '&length=8';
+      const scpRes = await fetch(scpUrl);
+      if (scpRes.ok) {
+        const scpData = await scpRes.json();
+        const rows = scpData.rows || new Array();
+        for (const item of rows) {
+          const row = item.row || {};
+          const fullText = String(row.text || '').trim();
+          if (!fullText) continue;
+          const citObj = row.citation_number || row.case_details || {};
+          const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
+          const cleanId = rawId.replace('.pdf', '').replace('_', '/').trim() || ('SCP-' + item.row_idx);
+          if (seen.has(cleanId)) continue;
+          seen.add(cleanId);
+
+          const lines = fullText.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 6);
+          const title = lines.join(' | ').slice(0, 150) || cleanId;
+
+          found.push({
+            id: cleanId,
+            title: title,
+            court: 'Supreme Court of Pakistan',
+            topic_or_ground: q,
+            full_text: fullText.slice(0, 45000),
+            pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
+            saved_at: new Date().toISOString()
+          });
+        }
+      }
+
+      // 2. Also search Pakistan Federal Statutes & Acts Dataset
+      const lawUrl =
+        'https://huggingface.co' +
+        '&config=default&split=train&query=' + encodeURIComponent(q) + '&length=4';
+      const lawRes = await fetch(lawUrl);
+      if (lawRes.ok) {
+        const lawData = await lawRes.json();
+        const rows = lawData.rows || new Array();
+        for (const item of rows) {
+          const row = item.row || {};
+          const text = String(row.text || row.content || '').trim();
+          if (!text) continue;
+          const firstLine = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 2).join(' - ');
+          const actId = 'STATUTE-' + item.row_idx;
+          if (seen.has(actId)) continue;
+          seen.add(actId);
+
+          found.push({
+            id: actId,
+            title: (firstLine || ('Pakistan Code Act #' + item.row_idx)).slice(0, 150),
+            court: 'Pakistan Federal Statute / Act',
+            topic_or_ground: q,
+            full_text: text.slice(0, 45000),
+            pdf_url: '',
+            saved_at: new Date().toISOString()
+          });
+        }
+      }
+
+      if (found.length) {
+        await saveCasesEverywhere(found);
+        alert('Saved ' + found.length + ' Supreme Court judgments & statutes permanently for offline access!');
       } else {
-        alert(data.message || 'No new matching judgments found.');
+        alert('No judgments or statutes matched "' + q + '". Try keywords like Bail, Pre-emption, Rent, Murder, or Constitution.');
       }
     } catch (err) {
-      alert('Error connecting to court search service.');
+      alert('Search error: ' + err.message);
     }
     setLoading(false);
   }
@@ -164,38 +225,38 @@ export default function CaseLawLibrary() {
       user ? h('section', { style: { background: '#fff', border: '1px solid #cbd5e1', borderTop: '4px solid #0f172a', padding: '20px', marginBottom: '28px', borderRadius: '10px' } },
         h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' } },
           h('h2', { style: { margin: 0, fontSize: '18px' } }, 'Admin Research Controls'),
-          h('button', { onClick: () => { supabase.auth.signOut(); setUser(null); }, style: { padding: '6px 12px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer' } }, 'Logout')
-        ),
-        h('form', { onSubmit: handleAutoSearch, style: { background: '#f8fafc', padding: '14px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #e2e8f0' } },
-          h('h3', { style: { margin: '0 0 10px', fontSize: '15px' } }, '1. Automated Online Judgment Search (PLS, SCP, LHC)'),
-          h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-            h('select', { value: searchType, onChange: (e) => setSearchType(e.target.value), style: inputStyle },
-              h('option', { value: 'topic' }, 'By Topic'),
-              h('option', { value: 'ground' }, 'By Legal Ground'),
-              h('option', { value: 'identification' }, 'By Case Identification')
-            ),
-            h('input', {
-              type: 'text',
-              placeholder: 'Enter Citation, Legal Ground, or Topic...',
-              value: onlineQuery,
-              onChange: (e) => setOnlineQuery(e.target.value),
-              required: true,
-              style: { ...inputStyle, flex: '1 1 240px' }
-            }),
-            h('button', { type: 'submit', disabled: loading, style: { padding: '9px 18px', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' } },
-              loading ? 'Searching...' : 'Search & Save Offline'
-            )
-          )
-        ),
-        h('form', { onSubmit: handleManualAdd, style: { background: '#f8fafc', padding: '14px', borderRadius: '8px', border: '1px solid #e2e8f0' } },
-          h('h3', { style: { margin: '0 0 10px', fontSize: '15px' } }, '2. Manually Add Case Law / Ground'),
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', marginBottom: '10px' } },
-            h('input', { placeholder: 'Citation / Case ID', value: manualCase.id, onChange: (e) => setManualCase({ ...manualCase, id: e.target.value }), required: true, style: inputStyle }),
-            h('input', { placeholder: 'Case Title', value: manualCase.title, onChange: (e) => setManualCase({ ...manualCase, title: e.target.value }), required: true, style: inputStyle }),
-            h('input', { placeholder: 'Court Name', value: manualCase.court, onChange: (e) => setManualCase({ ...manualCase, court: e.target.value }), style: inputStyle }),
-            h('input', { placeholder: 'Legal Ground or Topic', value: manualCase.topic_or_ground, onChange: (e) => setManualCase({ ...manualCase, topic_or_ground: e.target.value }), required: true, style: inputStyle })
-          ),
-
+Use code with caution.
+h('button', { onClick: () => { supabase.auth.signOut(); setUser(null); }, style: { padding: '6px 12px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer' } }, 'Logout')
+),
+h('form', { onSubmit: handleAutoSearch, style: { background: '#f8fafc', padding: '14px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #e2e8f0' } },
+h('h3', { style: { margin: '0 0 10px', fontSize: '15px' } }, '1. Automated Online Judgment & Statute Search'),
+h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+h('select', { value: searchType, onChange: (e) => setSearchType(e.target.value), style: inputStyle },
+h('option', { value: 'topic' }, 'By Topic'),
+h('option', { value: 'ground' }, 'By Legal Ground'),
+h('option', { value: 'identification' }, 'By Case Identification')
+),
+h('input', {
+type: 'text',
+placeholder: 'Enter Citation, Legal Ground, or Topic (e.g. Bail, Pre-emption)...',
+value: onlineQuery,
+onChange: (e) => setOnlineQuery(e.target.value),
+required: true,
+style: { ...inputStyle, flex: '1 1 240px' }
+}),
+h('button', { type: 'submit', disabled: loading, style: { padding: '9px 18px', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' } },
+loading ? 'Searching...' : 'Search & Save Offline'
+)
+)
+),
+h('form', { onSubmit: handleManualAdd, style: { background: '#f8fafc', padding: '14px', borderRadius: '8px', border: '1px solid #e2e8f0' } },
+h('h3', { style: { margin: '0 0 10px', fontSize: '15px' } }, '2. Manually Add Case Law / Ground'),
+h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', marginBottom: '10px' } },
+h('input', { placeholder: 'Citation / Case ID', value: manualCase.id, onChange: (e) => setManualCase({ ...manualCase, id: e.target.value }), required: true, style: inputStyle }),
+h('input', { placeholder: 'Case Title', value: manualCase.title, onChange: (e) => setManualCase({ ...manualCase, title: e.target.value }), required: true, style: inputStyle }),
+h('input', { placeholder: 'Court Name', value: manualCase.court, onChange: (e) => setManualCase({ ...manualCase, court: e.target.value }), style: inputStyle }),
+h('input', { placeholder: 'Legal Ground or Topic', value: manualCase.topic_or_ground, onChange: (e) => setManualCase({ ...manualCase, topic_or_ground: e.target.value }), required: true, style: inputStyle })
+),
 h('input', { placeholder: 'Optional Judgment PDF Link (https://...)', value: manualCase.pdf_url, onChange: (e) => setManualCase({ ...manualCase, pdf_url: e.target.value }), style: { ...inputStyle, width: '100%', boxSizing: 'border-box', marginBottom: '10px' } }),
 h('textarea', { placeholder: 'Judgment Headnotes or Full Text...', value: manualCase.full_text, onChange: (e) => setManualCase({ ...manualCase, full_text: e.target.value }), rows: 4, style: { ...inputStyle, width: '100%', boxSizing: 'border-box', marginBottom: '10px' } }),
 h('button', { type: 'submit', style: { padding: '9px 18px', background: '#b45309', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' } }, 'Save Case Permanently')
