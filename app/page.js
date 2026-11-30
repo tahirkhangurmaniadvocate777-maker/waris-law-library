@@ -50,7 +50,7 @@ export default function CaseLawLibrary() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(/api/search-judgments, {
+      const res = await fetch('/api/search-judgments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: onlineQuery, search_type: searchType })
@@ -58,7 +58,7 @@ export default function CaseLawLibrary() {
       const data = await res.json();
       if (data.cases?.length) {
         await saveCasesEverywhere(data.cases);
-        alert(Saved  new judgments permanently!);
+        alert(`Saved ${data.cases.length} new judgments permanently!`);
       } else {
         alert('No new judgments found.');
       }
@@ -124,25 +124,29 @@ export default function CaseLawLibrary() {
             <input placeholder="Case Title" value={manualCase.title} onChange={(e) => setManualCase({ ...manualCase, title: e.target.value })} required style={{ display: 'block', width: '100%', marginBottom: '8px', padding: '8px' }} />
             <input placeholder="Ground or Topic" value={manualCase.topic_or_ground} onChange={(e) => setManualCase({ ...manualCase, topic_or_ground: e.target.value })} required style={{ display: 'block', width: '100%', marginBottom: '8px', padding: '8px' }} />
             <textarea placeholder="Judgment Summary / Full Text" value={manualCase.full_text} onChange={(e) => setManualCase({ ...manualCase, full_text: e.target.value })} rows={4} style={{ display: 'block', width: '100%', marginBottom: '8px', padding: '8px' }} />
-Use code with caution.
-<button type="submit" style={{ padding: '8px 16px', cursor: 'pointer' }}>Save Manually
+            <button type="submit" style={{ padding: '8px 16px', cursor: 'pointer' }}>Save Manually</button>
+          </form>
+        </section>
+      ) : (
+        <details style={{ marginBottom: '25px', background: '#fff', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Admin Login (To Add or Auto-Search Cases)</summary>
+          <form onSubmit={handleLogin} style={{ marginTop: '10px' }}>
+            <input type="email" placeholder="Admin Email" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ padding: '6px' }} />
+            <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required style={{ margin: '0 8px', padding: '6px' }} />
+            <button type="submit" style={{ padding: '6px 14px' }}>Login</button>
+          </form>
+        </details>
+      )}
 
-) : (
-<details style={{ marginBottom: '25px', background: '#fff', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }}>
-<summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Admin Login (To Add or Auto-Search Cases)
-<form onSubmit={handleLogin} style={{ marginTop: '10px' }}>
-<input type="email" placeholder="Admin Email" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ padding: '6px' }} />
-<input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required style={{ margin: '0 8px', padding: '6px' }} />
-<button type="submit" style={{ padding: '6px 14px' }}>Login
-
-
-)}
-{filteredCases.map((c) => (
-<div key={c.id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '15px', marginBottom: '12px' }}>
-<h3 style={{ marginTop: 0 }}>{c.id} — {c.title}
-Topic/Ground: {c.topic_or_ground} | Court: {c.court}
-{c.full_text ? c.full_text.slice(0, 350) + '...' : 'No text preview available.'}
-))}
-
-);
+      <section>
+        {filteredCases.map((c) => (
+          <div key={c.id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '15px', marginBottom: '12px' }}>
+            <h3 style={{ marginTop: 0 }}>{c.id} — {c.title}</h3>
+            <p><small><strong>Topic/Ground:</strong> {c.topic_or_ground} | <strong>Court:</strong> {c.court}</small></p>
+            <p>{c.full_text ? c.full_text.slice(0, 350) + '...' : 'No text preview available.'}</p>
+          </div>
+        ))}
+      </section>
+    </main>
+  );
 }
