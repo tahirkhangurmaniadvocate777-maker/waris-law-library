@@ -11,73 +11,48 @@ export async function POST(request) {
     const cases = [];
     const seen = new Set();
 
-    // 1. Search Open Supreme Court of Pakistan Full-Text Judgments Dataset
-    try {
-      const hfUrl =
-        'https://huggingface.co' +
-        '&config=default&split=train&query=' + encodeURIComponent(q) + '&length=5';
-      const hfRes = await fetch(hfUrl, { cache: 'no-store' });
-      if (hfRes.ok) {
-        const hfData = await hfRes.json();
-        const rows = hfData.rows || [];
+    const endpoints = [
+      'https://huggingface.co' + encodeURIComponent(q) + '&length=6',
+      'https://huggingface.co' + encodeURIComponent('"text" ILIKE \'%' + q.replace(/'/g, '') + '%\'') + '&length=6'
+    ];
+
+    for (const url of endpoints) {
+      if (cases.length) break;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const rows = data.rows || [];
+
         for (const item of rows) {
           const row = item.row || {};
-          const fullText = (row.text || '').trim();
+          const fullText = String(row.text || '').trim();
           if (!fullText) continue;
 
-          const rawCit = String(row.citation_number || '').replace('.pdf', '').trim();
+          const citObj = row.citation_number || row.case_details || {};
+          const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
+          const cleanId = rawId.replace('.pdf', '').replace('_', '/').trim() || ('SCP-' + Math.abs(fullText.length + cases.length));
+
+          if (seen.has(cleanId)) continue;
+          seen.add(cleanId);
+
           const lines = fullText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6);
-          const title = lines.join(' | ').slice(0, 150) || rawCit || 'Supreme Court Judgment';
-          const caseId = rawCit || ('SCP-' + Math.abs(fullText.length + cases.length));
+          const title = lines.join(' | ').slice(0, 150) || cleanId;
 
-          if (!seen.has(caseId)) {
-            seen.add(caseId);
-            cases.push({
-              id: caseId,
-              title: title,
-              court: 'Supreme Court of Pakistan',
-              topic_or_ground: q,
-              full_text: fullText.slice(0, 45000),
-              pdf_url: '',
-              saved_at: new Date().toISOString()
-            });
-          }
-        }
-      }
-    } catch (e) {}
-
-    // 2. Search Pak Legal Database (SCMR, PLD, LHC, MLD, YLR, CLC citations & headnotes)
-    try {
-      const pldUrl = 'https://paklegaldatabase.com' + encodeURIComponent(q);
-      const pldRes = await fetch(pldUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-        cache: 'no-store'
-      });
-      if (pldRes.ok) {
-        const html = await pldRes.text();
-        const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-        const citRegex = /([0-9]{4}\s+(?:PLD|SCMR|LHC|SCP|CLC|PCrLJ|PTD|PLC|CLD|YLR|MLD|PLJ|GBLR)\s+[0-9]+)/gi;
-        let match;
-        while ((match = citRegex.exec(plain)) !== null && cases.length < 10) {
-          const cit = match[1].toUpperCase();
-          if (seen.has(cit)) continue;
-          seen.add(cit);
-          const start = Math.max(0, match.index - 120);
-          const snippet = plain.slice(start, start + 600).trim();
           cases.push({
-            id: cit,
-            title: cit + ' - ' + snippet.slice(0, 110),
-            court: snippet.includes('Lahore High Court') ? 'Lahore High Court' : 'Supreme Court / High Court (Pakistan)',
+            id: cleanId,
+            title: title,
+            court: 'Supreme Court of Pakistan',
             topic_or_ground: q,
-            full_text: snippet,
-            pdf_url: pldUrl,
+            full_text: fullText.slice(0, 45000),
+            pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
             saved_at: new Date().toISOString()
           });
         }
-      }
-    } catch (e) {}
+      } catch (err) {}
+    }
 
-    if (cases.length === 0) {
+    if (!cases.length) {
       return NextResponse.json({
         cases: [],
         message: 'No judgments matched "' + q + '". Try keywords like Bail, Pre-emption, Rent, Murder, or Constitution.'
