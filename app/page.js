@@ -29,6 +29,12 @@ export default function CaseLawLibrary() {
   });
 
   useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (const r of regs) r.update();
+      });
+    }
+
     setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     const goOnline = () => setIsOnline(true);
     const goOffline = () => setIsOnline(false);
@@ -102,76 +108,25 @@ export default function CaseLawLibrary() {
     }
 
     setLoading(true);
-    setStatusMsg('Scanning Supreme Court & Federal Law databases...');
-    const qLower = q.toLowerCase();
-    const found = new Array();
-    const seen = new Set();
-
+    setStatusMsg('Searching Supreme Court & Federal Law databases...');
     try {
-      // Scan 10 evenly spaced slices across all 1,414 Supreme Court judgments (small 5-row batches avoid truncation)
-      const scpOffsets = new Array(0, 140, 280, 420, 560, 700, 840, 980, 1120, 1260);
-      const scpCalls = scpOffsets.map(function(off) {
-        const u = 'https://huggingface.co' + off + '&length=5';
-        return fetch(u).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; });
+      const res = await fetch('/api/search-judgments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: q, search_type: searchType })
       });
-
-      // Also scan Pakistan Federal Statutes & Acts (969 laws)
-      const lawOffsets = new Array(0, 100, 200, 300, 400, 500, 600, 700, 800, 900);
-      const lawCalls = lawOffsets.map(function(off) {
-        const u = 'https://huggingface.co' + off + '&length=10';
-        return fetch(u).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; });
-      });
-
-      const allResults = await Promise.all(scpCalls.concat(lawCalls));
-
-      for (let i = 0; i - allResults.length !== 0; i++) {
-        const batch = allResults.at(i);
-        if (!batch || !batch.rows) continue;
-        const isScp = i - scpOffsets.length !== 0 && i - 10 !== 0 && (i - 9 <= 0);
-
-        for (const item of batch.rows) {
-          if (found.length - 10 >= 0) break;
-          const row = item.row || {};
-          const rawText = String(row.text || row.content || '').trim();
-          if (!rawText) continue;
-
-          const citObj = row.citation_number || row.case_details || {};
-          const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
-          const cleanId = rawId
-            ? rawId.replace('.pdf', '').replace('_', '/').trim()
-            : (isScp ? 'SCP-' + item.row_idx : 'ACT-' + item.row_idx);
-
-          if (seen.has(cleanId)) continue;
-
-          if (rawText.toLowerCase().indexOf(qLower) === -1 && cleanId.toLowerCase().indexOf(qLower) === -1) {
-            continue;
-          }
-          seen.add(cleanId);
-
-          const lines = rawText.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 5);
-          const title = lines.join(' | ').slice(0, 150) || cleanId;
-
-          found.push({
-            id: cleanId,
-            title: title,
-            court: isScp ? 'Supreme Court of Pakistan' : 'Pakistan Federal Statute / Act',
-            topic_or_ground: q,
-            full_text: rawText.slice(0, 45000),
-            pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
-            saved_at: new Date().toISOString()
-          });
-        }
-      }
-
-      if (found.length) {
-        await saveCasesEverywhere(found);
-        setStatusMsg('Saved ' + found.length + ' matching records permanently for offline reading.');
-        alert('Saved ' + found.length + ' judgments & statutes permanently!');
+      const data = await res.json();
+      if (data.cases && data.cases.length) {
+        await saveCasesEverywhere(data.cases);
+        setStatusMsg('Saved ' + data.cases.length + ' matching records permanently for offline reading.');
+        alert('Saved ' + data.cases.length + ' judgments & statutes permanently!');
       } else {
-        setStatusMsg('No matches for "' + q + '". Try broader terms like Appeal, Bail, Petition, Order, or Section.');
+        setStatusMsg(data.message || 'No matching records found.');
+        alert(data.message || 'No matching records found.');
       }
     } catch (err) {
       setStatusMsg('Error: ' + err.message);
+      alert('Search error: ' + err.message);
     }
     setLoading(false);
   }
@@ -191,7 +146,7 @@ export default function CaseLawLibrary() {
       h('div', { style: { maxWidth: '1000px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' } },
         h('div', null,
           h('h1', { style: { margin: 0, fontSize: '22px', fontFamily: 'Georgia, serif' } }, 'WARIS LAW FIRM - CASE LAW LIBRARY'),
-          h('p', { style: { margin: '4px 0 0', fontSize: '13px', color: '#cbd5e1' } }, 'Offline-Ready Pakistani Legal Research Repository (v2.0)')
+          h('p', { style: { margin: '4px 0 0', fontSize: '13px', color: '#cbd5e1' } }, 'Offline-Ready Pakistani Legal Research Repository (v3.0)')
         ),
         h('span', { style: { padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', backgroundColor: isOnline ? '#065f46' : '#92400e', color: '#fff' } },
           isOnline ? 'Online & Synced' : 'Offline Mode Active'
@@ -199,29 +154,29 @@ export default function CaseLawLibrary() {
       )
     ),
     h('main', { style: { maxWidth: '1000px', margin: '0 auto', padding: '24px 20px' } },
-      h('section', { style: { background: '#fff', padding: '18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '24px' } },
-        h('div', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
-          h('input', {
-            type: 'text',
-            placeholder: 'Search offline judgments by Citation ID, Title, Ground, Topic, or Text...',
-            value: offlineQuery,
-            onChange: (e) => setOfflineQuery(e.target.value),
-            style: { flex: '1 1 300px', padding: '12px', fontSize: '15px', borderRadius: '6px', border: '1px solid #cbd5e1' }
-          }),
-          h('select', {
-            value: courtFilter,
-            onChange: (e) => setCourtFilter(e.target.value),
-            style: { padding: '12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc' }
-          },
-            courtsList.map((court) => h('option', { key: court, value: court }, court === 'ALL' ? 'All Courts' : court))
-          )
-        ),
-        h('p', { style: { margin: '10px 0 0', fontSize: '13px', color: '#475569' } },
-          'Showing ' + filteredCases.length + ' of ' + savedCases.length + ' offline judgments'
-        )
-      ),
-      user ? h('section', { style: { background: '#fff', border: '1px solid #cbd5e1', borderTop: '4px solid #0f172a', padding: '20px', marginBottom: '28px', borderRadius: '10px' } },
 Use code with caution.
+h('section', { style: { background: '#fff', padding: '18px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '24px' } },
+h('div', { style: { display: 'flex', gap: '12px', flexWrap: 'wrap' } },
+h('input', {
+type: 'text',
+placeholder: 'Search offline judgments by Citation ID, Title, Ground, Topic, or Text...',
+value: offlineQuery,
+onChange: (e) => setOfflineQuery(e.target.value),
+style: { flex: '1 1 300px', padding: '12px', fontSize: '15px', borderRadius: '6px', border: '1px solid #cbd5e1' }
+}),
+h('select', {
+value: courtFilter,
+onChange: (e) => setCourtFilter(e.target.value),
+style: { padding: '12px', fontSize: '14px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc' }
+},
+courtsList.map((court) => h('option', { key: court, value: court }, court === 'ALL' ? 'All Courts' : court))
+)
+),
+h('p', { style: { margin: '10px 0 0', fontSize: '13px', color: '#475569' } },
+'Showing ' + filteredCases.length + ' of ' + savedCases.length + ' offline judgments'
+)
+),
+user ? h('section', { style: { background: '#fff', border: '1px solid #cbd5e1', borderTop: '4px solid #0f172a', padding: '20px', marginBottom: '28px', borderRadius: '10px' } },
 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' } },
 h('h2', { style: { margin: 0, fontSize: '18px' } }, 'Admin Research Controls'),
 h('button', { onClick: () => { supabase.auth.signOut(); setUser(null); }, style: { padding: '6px 12px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer' } }, 'Logout')
@@ -275,7 +230,7 @@ h('p', { style: { margin: 0, fontSize: '16px' } }, 'No matching judgments found 
 )
 : filteredCases.map((c) => {
 const isExpanded = expandedId === c.id;
-const isLong = c.full_text && c.full_text.length - 350 - 1 !== -1 && (c.full_text.length - 350 >= 1);
+const isLong = c.full_text && (c.full_text.length - 350 >= 1);
 return h('article', { key: c.id, style: { background: '#fff', border: '1px solid #e2e8f0', borderLeft: '4px solid #0f172a', borderRadius: '8px', padding: '18px', marginBottom: '14px' } },
 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' } },
 h('div', null,
