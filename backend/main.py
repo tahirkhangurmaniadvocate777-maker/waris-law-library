@@ -1,7 +1,8 @@
 import os
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime
-from urllib.parse import urljoin, quote_plus, urlparse, parse_qs, unquote
+from urllib.parse import urljoin, quote_plus
 import urllib3
 import requests
 from bs4 import BeautifulSoup
@@ -21,13 +22,12 @@ class SearchRequest(BaseModel):
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9"
+    "Accept": "application/rss+xml, application/xml, text/xml, text/html, */*"
 }
 
 def extract_pdf_text(pdf_url: str) -> str:
     try:
-        res = requests.get(pdf_url, headers=HEADERS, timeout=12, verify=False)
+        res = requests.get(pdf_url, headers=HEADERS, timeout=10, verify=False)
         if res.status_code == 200 and b"%PDF" in res.content[:10]:
             doc = fitz.open(stream=res.content, filetype="pdf")
             pages = [page.get_text() for page in doc]
@@ -36,133 +36,62 @@ def extract_pdf_text(pdf_url: str) -> str:
         pass
     return ""
 
-def scrape_direct_courts(query: str):
-    matches = []
-    q_lower = query.lower()
-    seen = set()
-
-    # 1. Lahore High Court Reported Judgments (2-column & dynamic tables)
-    lhc_urls = [
-        "https://data.lhc.gov.pk/reported_judgments/judgments_approved_for_reporting",
-        "https://data.lhc.gov.pk/dynamic/approved_judgments_result_new.php?year=2026"
-    ]
-    for url in lhc_urls:
-        try:
-            res = requests.get(url, headers=HEADERS, timeout=10, verify=False)
-            if res.status_code != 200:
-                continue
-            soup = BeautifulSoup(res.text, "html.parser")
-            for row in soup.select("table tr"):
-                text = row.get_text(" ", strip=True)
-                if q_lower not in text.lower() or len(text) < 20:
-                    continue
-                cols = [c.get_text(" ", strip=True) for c in row.find_all("td")]
-                if not cols:
-                    continue
-                cit_match = re.search(r"\b20\d{2}\s+LHC\s+\d+\b", text)
-                case_id = cit_match.group(0) if cit_match else f"LHC-{abs(hash(text)) % 100000}"
-                if case_id in seen:
-                    continue
-                seen.add(case_id)
-                link = row.find("a", href=True)
-                pdf_url = urljoin(url, link.get("href", "")) if link else ""
-                matches.append({
-                    "id": case_id,
-                    "title": text[:140],
-                    "court": "Lahore High Court",
-                    "topic_or_ground": query,
-                    "full_text": extract_pdf_text(pdf_url) or text,
-                    "pdf_url": pdf_url,
-                    "saved_at": datetime.utcnow().isoformat()
-                })
-                if len(matches) >= 5:
-                    return matches
-        except Exception:
-            continue
-
-    # 2. Supreme Court of Pakistan Latest Judgments
-    scp_url = "https://scp.gov.pk/LatestJudgments"
-    try:
-        res = requests.get(scp_url, headers=HEADERS, timeout=10, verify=False)
-        if res.status_code == 200:
-            soup = BeautifulSoup(res.text, "html.parser")
-            for row in soup.select("table tr"):
-                text = row.get_text(" ", strip=True)
-                if q_lower not in text.lower() or len(text) < 20:
-                    continue
-                cit_match = re.search(r"\b20\d{2}\s+(SCMR|PLD|SCP)\s+\d+\b", text)
-                case_id = cit_match.group(0) if cit_match else f"SCP-{abs(hash(text)) % 100000}"
-                if case_id in seen:
-                    continue
-                seen.add(case_id)
-                link = row.find("a", href=True)
-                pdf_url = urljoin(scp_url, link.get("href", "")) if link else ""
-                matches.append({
-                    "id": case_id,
-                    "title": text[:140],
-                    "court": "Supreme Court of Pakistan",
-                    "topic_or_ground": query,
-                    "full_text": extract_pdf_text(pdf_url) or text,
-                    "pdf_url": pdf_url,
-                    "saved_at": datetime.utcnow().isoformat()
-                })
-                if len(matches) >= 5:
-                    break
-    except Exception:
-        pass
-
-    return matches
-
-def search_indexed_court_records(query: str):
+def search_court_rss(query: str):
     matches = []
     seen = set()
-    search_queries = [
-        (f"site:scp.gov.pk {query} judgment", "Supreme Court of Pakistan"),
-        (f"site:data.lhc.gov.pk {query} judgment", "Lahore High Court")
+    sources = [
+        (f"site:scp.gov.pk {query}", "Supreme Court of Pakistan"),
+        (f"site:data.lhc.gov.pk {query}", "Lahore High Court"),
+        (f"site:pakistanlawsite.com {query}", "Pakistan Law Site (PLD)")
     ]
 
-    for sq, court_name in search_queries:
+    for sq, court_name in sources:
         try:
-            ddg_url = f"https://duckduckgo.com{quote_plus(sq)}"
-            res = requests.get(ddg_url, headers=HEADERS, timeout=15)
-            if res.status_code != 200:
+            rss_url = f"https://bing.com{quote_plus(sq)}&format=rss"
+            res = requests.get(rss_url, headers=HEADERS, timeout=12)
+            if res.status_code != 200 or not res.text.strip():
                 continue
-            soup = BeautifulSoup(res.text, "html.parser")
-            for item in soup.select(".result"):
-                title_el = item.select_one(".result__a")
-                snip_el = item.select_one(".result__snippet")
-                if not title_el:
+
+            root = ET.fromstring(res.text)
+            for item in root.findall(".//item"):
+                title_el = item.find("title")
+                link_el = item.find("link")
+                desc_el = item.find("description")
+
+                title_text = (title_el.text or "").strip() if title_el is not None else ""
+                link_url = (link_el.text or "").strip() if link_el is not None else ""
+                desc_text = (desc_el.text or "").strip() if desc_el is not None else ""
+
+                if not title_text or not link_url:
                     continue
-                title_text = title_el.get_text(" ", strip=True)
-                snippet_text = snip_el.get_text(" ", strip=True) if snip_el else ""
-                combined = f"{title_text} - {snippet_text}"
 
-                raw_href = title_el.get("href", "")
-                target_url = raw_href
-                if "uddg=" in raw_href:
-                    parsed = parse_qs(urlparse(raw_href).query)
-                    target_url = unquote(parsed.get("uddg", [raw_href]).pop(0))
+                combined = f"{title_text} {desc_text}"
+                cit_match = re.search(
+                    r"\b(19|20)\d{2}\s+(PLD|SCMR|LHC|SCP|CLC|PCrLJ|PTD|PLC|CLD|YLR|MLD|GBLR)\s+\d+\b",
+                    combined,
+                    re.IGNORECASE
+                )
+                case_id = cit_match.group(0).upper() if cit_match else f"{court_name[:3].upper()}-{abs(hash(link_url)) % 100000}"
 
-                cit_match = re.search(r"\b(19|20)\d{2}\s+(PLD|SCMR|LHC|SCP|CLC|PCrLJ|YLR|MLD)\s+\d+\b", combined, re.IGNORECASE)
-                case_id = cit_match.group(0).upper() if cit_match else f"{court_name[:3].upper()}-{abs(hash(title_text)) % 100000}"
                 if case_id in seen:
                     continue
                 seen.add(case_id)
 
-                pdf_text = extract_pdf_text(target_url) if target_url.lower().endswith(".pdf") else ""
+                pdf_text = extract_pdf_text(link_url) if link_url.lower().endswith(".pdf") else ""
                 matches.append({
                     "id": case_id,
-                    "title": title_text[:150],
+                    "title": title_text[:160],
                     "court": court_name,
                     "topic_or_ground": query,
-                    "full_text": pdf_text or f"{title_text}\n\n{snippet_text}",
-                    "pdf_url": target_url,
+                    "full_text": pdf_text or f"{title_text}\n\n{desc_text}",
+                    "pdf_url": link_url,
                     "saved_at": datetime.utcnow().isoformat()
                 })
-                if len(matches) >= 6:
+                if len(matches) >= 8:
                     return matches
         except Exception:
             continue
+
     return matches
 
 @app.post("/api/search-judgments")
@@ -171,8 +100,10 @@ def search_online_judgments(req: SearchRequest):
     if not q:
         raise HTTPException(status_code=400, detail="Search query cannot be empty")
 
-    results = scrape_direct_courts(q)
+    results = search_court_rss(q)
     if not results:
-        results = search_indexed_court_records(q)
-
+        return {
+            "cases": [],
+            "message": f"No indexed court judgments matched '{q}'. Try broader legal terms (e.g., 'Bail', 'Pre-emption', 'Specific Performance', '2025 SCMR') or add manually."
+        }
     return {"cases": results}

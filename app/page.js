@@ -109,7 +109,7 @@ export default function CaseLawLibrary() {
         await saveCasesEverywhere(data.cases);
         alert('Saved ' + data.cases.length + ' new judgments permanently!');
       } else {
-        alert('No new matching judgments found.');
+        alert(data.message || 'No new matching judgments found.');
       }
     } catch (err) {
       alert('Error connecting to court search service.');
