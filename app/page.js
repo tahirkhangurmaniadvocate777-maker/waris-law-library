@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState, useEffect } from 'react';
 import { db, supabase, syncOfflineLibrary } from '../lib/db';
 
@@ -50,7 +50,7 @@ export default function CaseLawLibrary() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(${process.env.NEXT_PUBLIC_PYTHON_API_URL}/api/search-judgments, {
+      const res = await fetch(/api/search-judgments, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: onlineQuery, search_type: searchType })
