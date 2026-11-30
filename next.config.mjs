@@ -1,24 +1,18 @@
-﻿import withPWAInit from "@ducanh2912/next-pwa";
+import withPWAInit from "@ducanh2912/next-pwa";
 
 const withPWA = withPWAInit({
   dest: "public",
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
   disable: process.env.NODE_ENV === "development",
-  workboxOptions: {
-    disableDevLogs: true,
-    runtimeCaching: [
-      {
-        urlPattern: /\/data\/judgments\.json$/,
-        handler: "NetworkFirst",
-        options: {
-          cacheName: "case-law-data",
-          expiration: { maxEntries: 5, maxAgeSeconds: 2592000 }
-        }
-      }
-    ]
-  }
 });
 
-export default withPWA({ reactStrictMode: true });
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  async rewrites() {
+    return process.env.NODE_ENV === "development"
+      ? [{ source: "/api/:path*", destination: "http://127.0.0*" }]
+      : [];
+  },
+};
+
+export default withPWA(nextConfig);

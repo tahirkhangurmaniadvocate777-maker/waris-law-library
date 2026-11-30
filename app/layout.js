@@ -1,4 +1,4 @@
-﻿export const metadata = {
+export const metadata = {
   title: 'Waris Law Firm - Offline Case Law Library',
   description: 'Pakistani Case Law Library with Offline Access',
   manifest: '/manifest.json'
