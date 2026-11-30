@@ -8,54 +8,67 @@ export async function POST(request) {
       return NextResponse.json({ cases: [], message: 'Search query cannot be empty.' }, { status: 400 });
     }
 
+    const qLower = q.toLowerCase();
     const cases = [];
     const seen = new Set();
 
-    const endpoints = [
-      'https://huggingface.co' + encodeURIComponent(q) + '&length=6',
-      'https://huggingface.co' + encodeURIComponent('"text" ILIKE \'%' + q.replace(/'/g, '') + '%\'') + '&length=6'
-    ];
+    // Fetch batches of Supreme Court of Pakistan judgments in parallel (1,414 full-text judgments)
+    const offsets = [0, 100, 200, 300, 400, 500, 600];
+    const requests = offsets.map((offset) => {
+      const url =
+        'https://huggingface.co' +
+        '&config=default&split=train&offset=' + offset + '&length=100';
+      return fetch(url, {
+        headers: { 'User-Agent': 'WarisLawLibrary/1.0' },
+        cache: 'no-store'
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    });
 
-    for (const url of endpoints) {
-      if (cases.length) break;
-      try {
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) continue;
-        const data = await res.json();
-        const rows = data.rows || [];
+    const batches = await Promise.all(requests);
 
-        for (const item of rows) {
-          const row = item.row || {};
-          const fullText = String(row.text || '').trim();
-          if (!fullText) continue;
+    for (const batch of batches) {
+      if (!batch || !batch.rows) continue;
+      for (const item of batch.rows) {
+        if (cases.length >= 8) break;
+        const row = item.row || {};
+        const fullText = String(row.text || '').trim();
+        if (!fullText) continue;
 
-          const citObj = row.citation_number || row.case_details || {};
-          const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
-          const cleanId = rawId.replace('.pdf', '').replace('_', '/').trim() || ('SCP-' + Math.abs(fullText.length + cases.length));
+        const citObj = row.citation_number || row.case_details || {};
+        const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
+        const cleanId = rawId.replace('.pdf', '').replace('_', '/').trim() || ('SCP-' + item.row_idx);
 
-          if (seen.has(cleanId)) continue;
-          seen.add(cleanId);
+        if (seen.has(cleanId)) continue;
 
-          const lines = fullText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6);
-          const title = lines.join(' | ').slice(0, 150) || cleanId;
+        const matchesQuery =
+          fullText.toLowerCase().includes(qLower) ||
+          cleanId.toLowerCase().includes(qLower);
 
-          cases.push({
-            id: cleanId,
-            title: title,
-            court: 'Supreme Court of Pakistan',
-            topic_or_ground: q,
-            full_text: fullText.slice(0, 45000),
-            pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
-            saved_at: new Date().toISOString()
-          });
-        }
-      } catch (err) {}
+        if (!matchesQuery) continue;
+        seen.add(cleanId);
+
+        const lines = fullText.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6);
+        const title = lines.join(' | ').slice(0, 150) || cleanId;
+
+        cases.push({
+          id: cleanId,
+          title: title,
+          court: 'Supreme Court of Pakistan',
+          topic_or_ground: q,
+          full_text: fullText.slice(0, 45000),
+          pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
+          saved_at: new Date().toISOString()
+        });
+      }
+      if (cases.length >= 8) break;
     }
 
     if (!cases.length) {
       return NextResponse.json({
         cases: [],
-        message: 'No judgments matched "' + q + '". Try keywords like Bail, Pre-emption, Rent, Murder, or Constitution.'
+        message: 'No judgments matched "' + q + '" in the scanned batch. Try keywords like Bail, Appeal, Petition, Service, or Constitution.'
       });
     }
 
