@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server';
 import https from 'node:https';
 import http from 'node:http';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
 
 function nodeGet(targetUrl, redirectsLeft) {
   const maxRedir = typeof redirectsLeft === 'number' ? redirectsLeft : 4;
   return new Promise(function(resolve, reject) {
-    const isHttps = targetUrl.indexOf('https://') === 0;
+    const isHttps = targetUrl.indexOf('https:') === 0;
     const mod = isHttps ? https : http;
     const req = mod.get(
       targetUrl,
@@ -56,11 +56,15 @@ function stripHtml(raw) {
 async function searchCommonLii(query) {
   const results = new Array();
   const seen = new Set();
-  const searchUrl =
-    'http://commonlii.org' +
-    encodeURIComponent(query);
+  const u = new URL('http://example.com');
+  u.hostname = 'www.commonlii.org';
+  u.pathname = '/cgi-bin/sinosrch.cgi';
+  u.searchParams.set('method', 'auto');
+  u.searchParams.set('meta', '/commonlii');
+  u.searchParams.set('mask_path', 'pk/cases');
+  u.searchParams.set('query', query);
 
-  const res = await nodeGet(searchUrl);
+  const res = await nodeGet(u.toString());
   if (res.status !== 200) throw new Error('HTTP ' + res.status);
 
   const linkRegex = /href="([^"]*\/pk\/cases\/[^"]+\.html)"/gi;
@@ -78,9 +82,9 @@ async function searchCommonLii(query) {
   }
 
   const pages = await Promise.all(
-    urls.map(function(u) {
-      return nodeGet(u)
-        .then(function(r) { return r.status === 200 ? { url: u, html: r.body } : null; })
+    urls.map(function(pageUrl) {
+      return nodeGet(pageUrl)
+        .then(function(r) { return r.status === 200 ? { url: pageUrl, html: r.body } : null; })
         .catch(function() { return null; });
     })
   );
@@ -115,11 +119,16 @@ async function searchCommonLii(query) {
 
 async function searchFederalLaws(query) {
   const results = new Array();
-  const url =
-    'https://huggingface.co' +
-    '&config=default&split=train&query=' + encodeURIComponent(query) + '&length=5';
+  const u = new URL('https://example.com');
+  u.hostname = 'datasets-server.huggingface.co';
+  u.pathname = '/search';
+  u.searchParams.set('dataset', 'AyeshaJadoon/Pakistan_Laws_Dataset');
+  u.searchParams.set('config', 'default');
+  u.searchParams.set('split', 'train');
+  u.searchParams.set('query', query);
+  u.searchParams.set('length', '5');
 
-  const res = await nodeGet(url);
+  const res = await nodeGet(u.toString());
   if (res.status !== 200) throw new Error('HTTP ' + res.status);
 
   const data = JSON.parse(res.body);
@@ -172,10 +181,10 @@ export async function POST(request) {
     return NextResponse.json({
       cases: found,
       message: found.length
-        ? 'v8.0 Found ' + found.length + ' records (' + diag.join(', ') + ').'
-        : 'v8.0 0 matches for "' + q + '" (' + diag.join(', ') + ').'
+        ? 'v9.0 Found ' + found.length + ' records (' + diag.join(', ') + ').'
+        : 'v9.0 0 matches for "' + q + '" (' + diag.join(', ') + ').'
     });
   } catch (err) {
-    return NextResponse.json({ cases: new Array(), message: 'v8.0 Fatal: ' + err.message }, { status: 500 });
+    return NextResponse.json({ cases: new Array(), message: 'v9.0 Fatal: ' + err.message }, { status: 500 });
   }
 }
