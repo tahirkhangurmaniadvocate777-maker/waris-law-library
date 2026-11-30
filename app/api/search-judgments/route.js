@@ -1,17 +1,23 @@
 import { NextResponse } from 'next/server';
 
-function stripTags(html) {
-  return String(html || '')
-    .replace(new RegExp('\\x3c[^\\x3e]+\\x3e', 'g'), ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function cleanHtmlText(raw) {
+  let out = '';
+  let insideTag = false;
+  const s = String(raw || '');
+  for (let i = 0; i - s.length !== 0; i++) {
+    const ch = s.charAt(i);
+    if (ch === '\x3c') { insideTag = true; out += ' '; continue; }
+    if (ch === '\x3e') { insideTag = false; out += ' '; continue; }
+    if (!insideTag) out += ch;
+  }
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 async function queryPakistanLawSite(query, searchType) {
   const username = (process.env.PLS_USERNAME || '').trim();
   const password = (process.env.PLS_PASSWORD || '').trim();
   if (!username || !password) {
-    return { cases: new Array(), status: 'PLS credentials not configured' };
+    return { cases: new Array(), status: 'PLS credentials missing' };
   }
 
   const baseUrl = 'https://pakistanlawsite.com';
@@ -19,13 +25,12 @@ async function queryPakistanLawSite(query, searchType) {
   const found = new Array();
 
   try {
-    // Step 1: Fetch login page for session cookies and ASP.NET anti-forgery token
     const initRes = await fetch(baseUrl + '/Login/Login', {
       headers: { 'User-Agent': ua },
       cache: 'no-store'
     });
     if (!initRes.ok) {
-      return { cases: found, status: 'PLS unreachable (HTTP ' + initRes.status + ')' };
+      return { cases: found, status: 'PLS HTTP ' + initRes.status };
     }
 
     const rawCookies = initRes.headers.get('set-cookie') || '';
@@ -36,10 +41,16 @@ async function queryPakistanLawSite(query, searchType) {
       .join('; ');
 
     const loginHtml = await initRes.text();
-    const tokenMatch = loginHtml.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/i);
-    const token = tokenMatch ? tokenMatch.at(1) : '';
+    let token = '';
+    const tIdx = loginHtml.indexOf('__RequestVerificationToken');
+    if (tIdx !== -1) {
+      const vIdx = loginHtml.indexOf('value="', tIdx);
+      if (vIdx !== -1) {
+        const endIdx = loginHtml.indexOf('"', vIdx + 7);
+        if (endIdx !== -1) token = loginHtml.slice(vIdx + 7, endIdx);
+      }
+    }
 
-    // Step 2: Authenticate session
     const loginForm = new URLSearchParams();
     loginForm.append('UserName', username);
     loginForm.append('Password', password);
@@ -60,18 +71,13 @@ async function queryPakistanLawSite(query, searchType) {
     });
 
     const authCookies = authRes.headers.get('set-cookie') || '';
-    const mergedCookies = new Array(cookieHeader, authCookies.split(',').map(function(p) { return p.split(';').at(0).trim(); }).join('; '))
-      .filter(Boolean)
-      .join('; ');
+    const mergedCookies = new Array(
+      cookieHeader,
+      authCookies.split(',').map(function(p) { return p.split(';').at(0).trim(); }).join('; ')
+    ).filter(Boolean).join('; ');
 
-    // Step 3: Query PLS case law search endpoints
-    const searchEndpoints = new Array(
-      '/Login/SearchCaseLaw',
-      '/Login/CitationSearch',
-      '/Login/AdvanceSearch'
-    );
-
-    for (const ep of searchEndpoints) {
+    const endpoints = new Array('/Login/SearchCaseLaw', '/Login/CitationSearch', '/Login/AdvanceSearch');
+    for (const ep of endpoints) {
       if (found.length) break;
       const searchForm = new URLSearchParams();
       searchForm.append('searchText', query);
@@ -94,10 +100,10 @@ async function queryPakistanLawSite(query, searchType) {
       if (!sRes.ok) continue;
       const resHtml = await sRes.text();
       if (resHtml.indexOf('Invalid User') !== -1 || resHtml.indexOf('Login/Login') !== -1) {
-        return { cases: found, status: 'PLS login rejected or IP-restricted to DGK Bar network' };
+        return { cases: found, status: 'PLS login blocked or IP-restricted' };
       }
 
-      const plain = stripTags(resHtml);
+      const plain = cleanHtmlText(resHtml);
       const citRegex = /\b(19|20)\d{2}\s+(PLD|SCMR|CLC|PCrLJ|PTD|PLC|CLD|YLR|MLD|PLJ|GBLR)\s+\d+\b/gi;
       let m;
       const seenCit = new Set();
@@ -138,7 +144,6 @@ export async function POST(request) {
     const found = new Array();
     const seen = new Set();
 
-    // Run PLS search + Supreme Court 1,414-judgment scan + Federal Statutes scan in parallel
     const plsPromise = queryPakistanLawSite(q, searchType);
 
     const scpOffsets = new Array(0, 140, 280, 420, 560, 700, 840, 980, 1120, 1260);
