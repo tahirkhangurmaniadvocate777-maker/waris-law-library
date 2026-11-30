@@ -1,4 +1,4 @@
-﻿import json, os, requests
+import json, os, requests
 from bs4 import BeautifulSoup
 from datetime import datetime
 DATA_FILE = "public/data/judgments.json"
