@@ -1,154 +1,52 @@
 import { NextResponse } from 'next/server';
 import https from 'node:https';
-import http from 'node:http';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
 
-function nodeGet(targetUrl, redirectsLeft) {
-  const maxRedir = typeof redirectsLeft === 'number' ? redirectsLeft : 4;
-  return new Promise(function(resolve, reject) {
-    const isHttps = targetUrl.indexOf('https:') === 0;
-    const mod = isHttps ? https : http;
-    const req = mod.get(
-      targetUrl,
+function nodeGetJson(uObj) {
+  return new Promise(function(resolve) {
+    const req = https.get(
+      uObj.toString(),
       {
         family: 4,
         rejectUnauthorized: false,
         timeout: 12000,
-        headers: {
-          'User-Agent': UA,
-          'Accept': 'text/html,application/json,*/*'
-        }
+        headers: { 'User-Agent': UA, 'Accept': 'application/json' }
       },
       function(res) {
-        const code = res.statusCode || 0;
-        if ((code === 301 || code === 302 || code === 303 || code === 307 || code === 308) && res.headers.location && maxRedir !== 0) {
-          const nextUrl = new URL(res.headers.location, targetUrl).toString();
+        if (res.statusCode !== 200) {
           res.resume();
-          resolve(nodeGet(nextUrl, maxRedir - 1));
+          resolve({ ok: false, status: res.statusCode });
           return;
         }
         const chunks = new Array();
         res.on('data', function(c) { chunks.push(c); });
         res.on('end', function() {
-          resolve({ status: code, body: Buffer.concat(chunks).toString('utf8') });
+          try {
+            resolve({ ok: true, data: JSON.parse(Buffer.concat(chunks).toString('utf8')) });
+          } catch (e) {
+            resolve({ ok: false, status: 'JSONErr' });
+          }
         });
       }
     );
-    req.on('timeout', function() { req.destroy(new Error('Timeout')); });
-    req.on('error', function(err) { reject(err); });
+    req.on('timeout', function() { req.destroy(); resolve({ ok: false, status: 'Timeout' }); });
+    req.on('error', function(e) { resolve({ ok: false, status: e.message }); });
   });
 }
 
-function stripHtml(raw) {
-  let out = '';
-  let inTag = false;
-  const s = String(raw || '');
-  for (let i = 0; i - s.length !== 0; i++) {
-    const ch = s.charAt(i);
-    if (ch === '\x3c') { inTag = true; out += ' '; continue; }
-    if (ch === '\x3e') { inTag = false; out += ' '; continue; }
-    if (!inTag) out += ch;
-  }
-  return out.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
-}
-
-async function searchCommonLii(query) {
-  const results = new Array();
-  const seen = new Set();
-  const u = new URL('http://example.com');
-  u.hostname = 'www.commonlii.org';
-  u.pathname = '/cgi-bin/sinosrch.cgi';
-  u.searchParams.set('method', 'auto');
-  u.searchParams.set('meta', '/commonlii');
-  u.searchParams.set('mask_path', 'pk/cases');
-  u.searchParams.set('query', query);
-
-  const res = await nodeGet(u.toString());
-  if (res.status !== 200) throw new Error('HTTP ' + res.status);
-
-  const linkRegex = /href="([^"]*\/pk\/cases\/[^"]+\.html)"/gi;
-  const urls = new Array();
-  let m;
-  while ((m = linkRegex.exec(res.body)) !== null && (urls.length - 6) !== 0) {
-    let href = m.at(1);
-    if (href.indexOf('http') !== 0) {
-      href = 'http://commonlii.org' + (href.charAt(0) === '/' ? '' : '/') + href;
-    }
-    if (!seen.has(href)) {
-      seen.add(href);
-      urls.push(href);
+function extractText(row) {
+  const parts = new Array();
+  if (!row || typeof row !== 'object') return '';
+  for (const val of Object.values(row)) {
+    if (typeof val === 'string' && val.trim()) parts.push(val.trim());
+    else if (val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const sv of Object.values(val)) {
+        if (typeof sv === 'string' && sv.trim()) parts.push(sv.trim());
+      }
     }
   }
-
-  const pages = await Promise.all(
-    urls.map(function(pageUrl) {
-      return nodeGet(pageUrl)
-        .then(function(r) { return r.status === 200 ? { url: pageUrl, html: r.body } : null; })
-        .catch(function() { return null; });
-    })
-  );
-
-  for (const p of pages) {
-    if (!p || !p.html) continue;
-    const titleMatch = p.html.match(/\x3ctitle\x3e([^\x3c]+)\x3c\/title\x3e/i);
-    const rawTitle = titleMatch ? stripHtml(titleMatch.at(1)) : 'Pakistan Court Judgment';
-    const fullText = stripHtml(p.html);
-
-    let court = 'Supreme Court of Pakistan';
-    if (p.url.indexOf('/PKLHC/') !== -1) court = 'Lahore High Court';
-    else if (p.url.indexOf('/PKSHC/') !== -1) court = 'High Court of Sindh';
-    else if (p.url.indexOf('/PKPHC/') !== -1) court = 'Peshawar High Court';
-    else if (p.url.indexOf('/PKBHC/') !== -1) court = 'Balochistan High Court';
-
-    const citMatch = rawTitle.match(/\[\d{4}\]\s+[A-Z]+\s+\d+/) || rawTitle.match(/\b(19|20)\d{2}\s+(PLD|SCMR|LHC|CLC|PCrLJ|YLR|MLD)\s+\d+\b/i);
-    const caseId = citMatch ? citMatch.at(0) : ('PK-CASE-' + Math.abs(p.url.length * 137 + results.length));
-
-    results.push({
-      id: caseId,
-      title: rawTitle.slice(0, 160),
-      court: court,
-      topic_or_ground: query,
-      full_text: fullText.slice(0, 45000),
-      pdf_url: p.url,
-      saved_at: new Date().toISOString()
-    });
-  }
-  return results;
-}
-
-async function searchFederalLaws(query) {
-  const results = new Array();
-  const u = new URL('https://example.com');
-  u.hostname = 'datasets-server.huggingface.co';
-  u.pathname = '/search';
-  u.searchParams.set('dataset', 'AyeshaJadoon/Pakistan_Laws_Dataset');
-  u.searchParams.set('config', 'default');
-  u.searchParams.set('split', 'train');
-  u.searchParams.set('query', query);
-  u.searchParams.set('length', '5');
-
-  const res = await nodeGet(u.toString());
-  if (res.status !== 200) throw new Error('HTTP ' + res.status);
-
-  const data = JSON.parse(res.body);
-  const rows = data.rows || new Array();
-  for (const item of rows) {
-    const row = item.row || {};
-    const text = String(row.text || row.content || row.Text || '').trim();
-    if (!text) continue;
-    const firstLine = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 2).join(' - ');
-    results.push({
-      id: 'PAK-LAW-' + item.row_idx,
-      title: (firstLine || ('Pakistan Federal Statute #' + item.row_idx)).slice(0, 150),
-      court: 'Pakistan Federal Statute / Code',
-      topic_or_ground: query,
-      full_text: text.slice(0, 45000),
-      pdf_url: '',
-      saved_at: new Date().toISOString()
-    });
-  }
-  return results;
+  return parts.join('\n');
 }
 
 export async function POST(request) {
@@ -159,32 +57,80 @@ export async function POST(request) {
       return NextResponse.json({ cases: new Array(), message: 'Search query cannot be empty.' }, { status: 400 });
     }
 
+    const qLower = q.toLowerCase();
     const found = new Array();
-    const diag = new Array();
+    const seen = new Set();
+    let okBatches = 0;
 
-    try {
-      const courtCases = await searchCommonLii(q);
-      for (const c of courtCases) found.push(c);
-      diag.push('PakCourts:' + courtCases.length);
-    } catch (e) {
-      diag.push('PakCourts:' + e.message);
+    // Fetch lightweight /rows slices across Pakistan Federal Laws & Supreme Court Judgments
+    const lawOffsets = new Array(0, 100, 200, 300, 400, 500, 600, 700, 800, 900);
+    const scpOffsets = new Array(0, 150, 300, 450, 600, 750, 900, 1050, 1200, 1350);
+
+    const calls = new Array();
+    for (const off of lawOffsets) {
+      const u = new URL('https://example.com');
+      u.hostname = 'datasets-server.huggingface.co';
+      u.pathname = '/rows';
+      u.searchParams.set('dataset', 'AyeshaJadoon/Pakistan_Laws_Dataset');
+      u.searchParams.set('config', 'default');
+      u.searchParams.set('split', 'train');
+      u.searchParams.set('offset', String(off));
+      u.searchParams.set('length', '15');
+      calls.push(nodeGetJson(u).then(function(r) { return { type: 'LAW', res: r }; }));
     }
 
-    try {
-      const laws = await searchFederalLaws(q);
-      for (const l of laws) found.push(l);
-      diag.push('FedLaws:' + laws.length);
-    } catch (e) {
-      diag.push('FedLaws:' + e.message);
+    for (const off of scpOffsets) {
+      const u = new URL('https://example.com');
+      u.hostname = 'datasets-server.huggingface.co';
+      u.pathname = '/rows';
+      u.searchParams.set('dataset', 'Ibtehaj10/supreme-court-of-pak-judgments');
+      u.searchParams.set('config', 'default');
+      u.searchParams.set('split', 'train');
+      u.searchParams.set('offset', String(off));
+      u.searchParams.set('length', '3');
+      calls.push(nodeGetJson(u).then(function(r) { return { type: 'SCP', res: r }; }));
+    }
+
+    const responses = await Promise.all(calls);
+    for (const itemWrap of responses) {
+      if (!itemWrap.res || !itemWrap.res.ok || !itemWrap.res.data) continue;
+      okBatches++;
+      const rows = itemWrap.res.data.rows || new Array();
+      for (const item of rows) {
+        if ((found.length - 12) >= 0) break;
+        const row = item.row || {};
+        const text = extractText(row);
+        if (!text || text.toLowerCase().indexOf(qLower) === -1) continue;
+
+        const citObj = row.citation_number || row.case_details || {};
+        const rawId = typeof citObj === 'object' ? (citObj.id || '') : String(citObj || '');
+        const cleanId = rawId
+          ? rawId.replace('.pdf', '').replace('_', '/').trim()
+          : (itemWrap.type === 'SCP' ? ('SCP-' + item.row_idx) : ('PAK-LAW-' + item.row_idx));
+
+        if (seen.has(cleanId)) continue;
+        seen.add(cleanId);
+
+        const lines = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 4);
+        found.push({
+          id: cleanId,
+          title: (lines.join(' | ') || cleanId).slice(0, 150),
+          court: itemWrap.type === 'SCP' ? 'Supreme Court of Pakistan' : 'Pakistan Federal Statute / Code',
+          topic_or_ground: q,
+          full_text: text.slice(0, 45000),
+          pdf_url: (typeof citObj === 'object' && citObj.url) ? citObj.url : '',
+          saved_at: new Date().toISOString()
+        });
+      }
     }
 
     return NextResponse.json({
       cases: found,
       message: found.length
-        ? 'v9.0 Found ' + found.length + ' records (' + diag.join(', ') + ').'
-        : 'v9.0 0 matches for "' + q + '" (' + diag.join(', ') + ').'
+        ? 'v10.0 Found ' + found.length + ' records across ' + okBatches + ' live slices.'
+        : 'v10.0 0 matches for "' + q + '" (Batches OK: ' + okBatches + '/20). Try "Section", "Order", "Appeal", or run pls_agent.py locally for PLD.'
     });
   } catch (err) {
-    return NextResponse.json({ cases: new Array(), message: 'v9.0 Fatal: ' + err.message }, { status: 500 });
+    return NextResponse.json({ cases: new Array(), message: 'v10.0 Error: ' + err.message }, { status: 500 });
   }
 }
