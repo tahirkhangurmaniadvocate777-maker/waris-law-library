@@ -1,6 +1,44 @@
 import { NextResponse } from 'next/server';
+import https from 'node:https';
+import http from 'node:http';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+function nodeGet(targetUrl, redirectsLeft) {
+  const maxRedir = typeof redirectsLeft === 'number' ? redirectsLeft : 4;
+  return new Promise(function(resolve, reject) {
+    const isHttps = targetUrl.indexOf('https://') === 0;
+    const mod = isHttps ? https : http;
+    const req = mod.get(
+      targetUrl,
+      {
+        family: 4,
+        rejectUnauthorized: false,
+        timeout: 12000,
+        headers: {
+          'User-Agent': UA,
+          'Accept': 'text/html,application/json,*/*'
+        }
+      },
+      function(res) {
+        const code = res.statusCode || 0;
+        if ((code === 301 || code === 302 || code === 303 || code === 307 || code === 308) && res.headers.location && maxRedir !== 0) {
+          const nextUrl = new URL(res.headers.location, targetUrl).toString();
+          res.resume();
+          resolve(nodeGet(nextUrl, maxRedir - 1));
+          return;
+        }
+        const chunks = new Array();
+        res.on('data', function(c) { chunks.push(c); });
+        res.on('end', function() {
+          resolve({ status: code, body: Buffer.concat(chunks).toString('utf8') });
+        });
+      }
+    );
+    req.on('timeout', function() { req.destroy(new Error('Timeout')); });
+    req.on('error', function(err) { reject(err); });
+  });
+}
 
 function stripHtml(raw) {
   let out = '';
@@ -15,26 +53,20 @@ function stripHtml(raw) {
   return out.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
 }
 
-async function searchCommonLiiPakistan(query) {
+async function searchCommonLii(query) {
   const results = new Array();
   const seen = new Set();
   const searchUrl =
     'http://commonlii.org' +
     encodeURIComponent(query);
 
-  const res = await fetch(searchUrl, {
-    headers: { 'User-Agent': UA, 'Accept': 'text/html' },
-    cache: 'no-store'
-  });
-  if (!res.ok) {
-    throw new Error('CommonLII HTTP ' + res.status);
-  }
+  const res = await nodeGet(searchUrl);
+  if (res.status !== 200) throw new Error('HTTP ' + res.status);
 
-  const html = await res.text();
   const linkRegex = /href="([^"]*\/pk\/cases\/[^"]+\.html)"/gi;
   const urls = new Array();
   let m;
-  while ((m = linkRegex.exec(html)) !== null && (urls.length - 6) !== 0) {
+  while ((m = linkRegex.exec(res.body)) !== null && (urls.length - 6) !== 0) {
     let href = m.at(1);
     if (href.indexOf('http') !== 0) {
       href = 'http://commonlii.org' + (href.charAt(0) === '/' ? '' : '/') + href;
@@ -47,8 +79,8 @@ async function searchCommonLiiPakistan(query) {
 
   const pages = await Promise.all(
     urls.map(function(u) {
-      return fetch(u, { headers: { 'User-Agent': UA }, cache: 'no-store' })
-        .then(function(r) { return r.ok ? r.text().then(function(t) { return { url: u, html: t }; }) : null; })
+      return nodeGet(u)
+        .then(function(r) { return r.status === 200 ? { url: u, html: r.body } : null; })
         .catch(function() { return null; });
     })
   );
@@ -78,7 +110,6 @@ async function searchCommonLiiPakistan(query) {
       saved_at: new Date().toISOString()
     });
   }
-
   return results;
 }
 
@@ -88,15 +119,10 @@ async function searchFederalLaws(query) {
     'https://huggingface.co' +
     '&config=default&split=train&query=' + encodeURIComponent(query) + '&length=5';
 
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, 'Accept': 'application/json' },
-    cache: 'no-store'
-  });
-  if (!res.ok) {
-    throw new Error('Laws HTTP ' + res.status);
-  }
+  const res = await nodeGet(url);
+  if (res.status !== 200) throw new Error('HTTP ' + res.status);
 
-  const data = await res.json();
+  const data = JSON.parse(res.body);
   const rows = data.rows || new Array();
   for (const item of rows) {
     const row = item.row || {};
@@ -128,7 +154,7 @@ export async function POST(request) {
     const diag = new Array();
 
     try {
-      const courtCases = await searchCommonLiiPakistan(q);
+      const courtCases = await searchCommonLii(q);
       for (const c of courtCases) found.push(c);
       diag.push('PakCourts:' + courtCases.length);
     } catch (e) {
@@ -146,10 +172,10 @@ export async function POST(request) {
     return NextResponse.json({
       cases: found,
       message: found.length
-        ? 'v7.0 Found ' + found.length + ' records (' + diag.join(', ') + ').'
-        : 'v7.0 0 matches for "' + q + '" (' + diag.join(', ') + ').'
+        ? 'v8.0 Found ' + found.length + ' records (' + diag.join(', ') + ').'
+        : 'v8.0 0 matches for "' + q + '" (' + diag.join(', ') + ').'
     });
   } catch (err) {
-    return NextResponse.json({ cases: new Array(), message: 'v7.0 Fatal: ' + err.message }, { status: 500 });
+    return NextResponse.json({ cases: new Array(), message: 'v8.0 Fatal: ' + err.message }, { status: 500 });
   }
 }
