@@ -5,30 +5,12 @@ body {
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
-/* Main Card 1 (Lawyer Case): Smooth 0.85s clockwise 3D horizontal revolve */
 .hero-card {
   border-radius: 18px;
   padding: 26px;
   color: #ffffff;
   cursor: pointer;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
-  transform: perspective(1100px) rotateY(0deg);
-  transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
-}
-
-.hero-card:hover {
-  transform: perspective(1100px) rotateY(360deg) translateY(-10px) scale(1.03);
-  box-shadow: 0 24px 44px rgba(5, 150, 105, 0.34);
-}
-
-/* Main Card 2 (Judgment Registerer): Majestic 1.15s counter-clockwise diagonal revolve */
-.hero-card-alt {
-  transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
-}
-
-.hero-card-alt:hover {
-  transform: perspective(1100px) rotateY(-360deg) rotateZ(2deg) translateY(-12px) scale(1.035);
-  box-shadow: 0 24px 44px rgba(124, 58, 237, 0.34);
 }
 
 .filter-card {
@@ -53,7 +35,7 @@ body {
   transform-style: preserve-3d;
 }
 
-/* Content Card 1, 5, 9...: Fast clockwise 3D horizontal revolve */
+/* Card 1, 5, 9...: Fast clockwise 3D horizontal revolve */
 .law-card:nth-child(4n+1) {
   transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
 }
@@ -62,7 +44,7 @@ body {
   box-shadow: 0 20px 38px rgba(79, 70, 229, 0.3);
 }
 
-/* Content Card 2, 6, 10...: Smooth slow counter-clockwise diagonal revolve */
+/* Card 2, 6, 10...: Smooth slow counter-clockwise diagonal revolve */
 .law-card:nth-child(4n+2) {
   transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
 }
@@ -71,7 +53,7 @@ body {
   box-shadow: 0 22px 40px rgba(217, 119, 6, 0.3);
 }
 
-/* Content Card 3, 7, 11...: Medium-speed vertical 3D somersault revolve */
+/* Card 3, 7, 11...: Medium-speed vertical 3D somersault revolve */
 .law-card:nth-child(4n+3) {
   transition: transform 0.85s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease;
 }
@@ -80,7 +62,7 @@ body {
   box-shadow: 0 20px 38px rgba(5, 150, 105, 0.3);
 }
 
-/* Content Card 4, 8, 12...: Elastic 3D spin with opposite tilt */
+/* Card 4, 8, 12...: Elastic 3D spin with opposite tilt */
 .law-card:nth-child(4n+4) {
   transition: transform 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
 }
