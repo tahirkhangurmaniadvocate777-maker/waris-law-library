@@ -351,13 +351,17 @@ export default function DigitalChambers() {
                       onClick: () => setReadingItem({ id: c.id, isLawyerCase: false, badge: c.id, heading: c.title, sub: (c.court || '') + ' | ' + (c.topic_or_ground || ''), body: c.full_text || '' }),
                       style: { background: CARD_THEMES.at(idx % CARD_THEMES.length) }
                     },
-                      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' } },
+                      h('div', { className: 'mini-card-top' },
                         h('span', { style: { background: '#0f172a', color: '#fff', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' } }, c.id),
                         h('span', { style: { fontSize: '11px', fontWeight: 'bold', color: '#4338ca' } }, 'Read / Print')
                       ),
-                      h('h3', { dir: 'auto', style: { margin: '6px 0 8px', fontSize: '16px', color: '#0f172a' } }, c.title),
-                      h('p', { style: { margin: '0 0 8px', fontSize: '12px', fontWeight: 'bold', color: '#334155' } }, c.court || ''),
-                      h('p', { style: { margin: 0, fontSize: '13px', color: '#475569' } }, (c.topic_or_ground || '').slice(0, 90))
+                      h('div', { className: 'mini-card-mid' },
+                        h('h3', { dir: 'auto', style: { margin: 0, fontSize: '15px', color: '#0f172a' } }, c.title)
+                      ),
+                      h('div', { className: 'mini-card-bot' },
+                        h('p', { style: { margin: '0 0 3px', fontSize: '12px', fontWeight: 'bold', color: '#334155' } }, c.court || ''),
+                        h('p', { style: { margin: 0, fontSize: '12px', color: '#475569' } }, (c.topic_or_ground || '').slice(0, 90))
+                      )
                     )
                   )
                 )

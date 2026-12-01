@@ -5,30 +5,12 @@ body {
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
-/* Main Card 1 (Lawyer Case): Smooth 0.85s clockwise 3D horizontal revolve */
 .hero-card {
   border-radius: 18px;
-  padding: 26px;
+  padding: 24px;
   color: #ffffff;
   cursor: pointer;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
-  transform: perspective(1100px) rotateY(0deg);
-  transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease;
-}
-
-.hero-card:hover {
-  transform: perspective(1100px) rotateY(360deg) translateY(-10px) scale(1.03);
-  box-shadow: 0 24px 44px rgba(5, 150, 105, 0.34);
-}
-
-/* Main Card 2 (Judgment Registerer): Majestic 1.15s counter-clockwise diagonal revolve */
-.hero-card-alt {
-  transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
-}
-
-.hero-card-alt:hover {
-  transform: perspective(1100px) rotateY(-360deg) rotateZ(2deg) translateY(-12px) scale(1.035);
-  box-shadow: 0 24px 44px rgba(124, 58, 237, 0.34);
 }
 
 .filter-card {
@@ -44,49 +26,61 @@ body {
   gap: 6px;
 }
 
+/* Main Card (e.g. 2011 SCMR 208): expands equally in all directions & revolves at varied speeds */
 .law-card {
-  border-radius: 16px;
-  padding: 18px;
+  border-radius: 18px;
+  padding: 14px;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  transform-style: preserve-3d;
+  transform-origin: center center;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  position: relative;
+  z-index: 1;
 }
 
-/* Content Card 1, 5, 9...: Fast clockwise 3D horizontal revolve */
-.law-card:nth-child(4n+1) {
-  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
-}
-.law-card:nth-child(4n+1):hover {
-  transform: perspective(1000px) rotateY(360deg) translateY(-10px) scale(1.03);
-  box-shadow: 0 20px 38px rgba(79, 70, 229, 0.3);
+.law-card:hover { z-index: 10; }
+
+.law-card:nth-child(4n+1) { transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease; }
+.law-card:nth-child(4n+1):hover { transform: perspective(1000px) rotateY(360deg) scale(1.07); box-shadow: 0 18px 36px rgba(79, 70, 229, 0.3); }
+
+.law-card:nth-child(4n+2) { transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease; }
+.law-card:nth-child(4n+2):hover { transform: perspective(1000px) rotateY(-360deg) scale(1.07); box-shadow: 0 18px 36px rgba(217, 119, 6, 0.3); }
+
+.law-card:nth-child(4n+3) { transition: transform 0.85s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease; }
+.law-card:nth-child(4n+3):hover { transform: perspective(1000px) rotateX(360deg) scale(1.07); box-shadow: 0 18px 36px rgba(5, 150, 105, 0.3); }
+
+.law-card:nth-child(4n+4) { transition: transform 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease; }
+.law-card:nth-child(4n+4):hover { transform: perspective(1000px) rotateX(-360deg) scale(1.07); box-shadow: 0 18px 36px rgba(219, 39, 119, 0.3); }
+
+/* 3 Distinct Mini-Cards inside each Main Card */
+.mini-card-top {
+  background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(241,245,249,0.88));
+  border-radius: 11px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-/* Content Card 2, 6, 10...: Smooth slow counter-clockwise diagonal revolve */
-.law-card:nth-child(4n+2) {
-  transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
-}
-.law-card:nth-child(4n+2):hover {
-  transform: perspective(1000px) rotateY(-360deg) rotateZ(2deg) translateY(-12px) scale(1.04);
-  box-shadow: 0 22px 40px rgba(217, 119, 6, 0.3);
-}
-
-/* Content Card 3, 7, 11...: Medium-speed vertical 3D somersault revolve */
-.law-card:nth-child(4n+3) {
-  transition: transform 0.85s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease;
-}
-.law-card:nth-child(4n+3):hover {
-  transform: perspective(1000px) rotateX(360deg) translateY(-9px) scale(1.03);
-  box-shadow: 0 20px 38px rgba(5, 150, 105, 0.3);
+.mini-card-mid {
+  background: linear-gradient(135deg, rgba(255,255,255,0.96), rgba(238,242,255,0.9));
+  border-radius: 11px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
-/* Content Card 4, 8, 12...: Elastic 3D spin with opposite tilt */
-.law-card:nth-child(4n+4) {
-  transition: transform 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
-}
-.law-card:nth-child(4n+4):hover {
-  transform: perspective(1000px) rotateY(360deg) rotateZ(-2.5deg) translateY(-11px) scale(1.035);
-  box-shadow: 0 22px 40px rgba(219, 39, 119, 0.3);
+.mini-card-bot {
+  background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(254,243,199,0.75));
+  border-radius: 11px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 @media print {
