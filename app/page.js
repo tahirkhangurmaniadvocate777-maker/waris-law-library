@@ -252,74 +252,55 @@ export default function DigitalChambers() {
       ),
 
       // DISTINCT 3-ZONE SEARCH ENGINE WITH COLORFUL ROTATING MINI-CARDS
-      h('section', { className: 'no-print', style: { background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)', padding: '20px', borderRadius: '20px', boxShadow: '0 8px 28px rgba(15, 23, 42, 0.08)', marginBottom: '26px', border: '1px solid #e2e8f0' } },
-        h('div', { style: { display: 'flex', gap: '10px', marginBottom: section === 'judgments' ? '18px' : 0 } },
+      h('section', { className: 'no-print', style: { background: '#fff', padding: '18px', borderRadius: '16px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', marginBottom: '24px' } },
+        h('div', { style: { display: 'flex', gap: '8px', marginBottom: section === 'judgments' ? '12px' : 0 } },
           h('input', {
             type: 'text',
-            placeholder: section === 'judgments' ? 'Search Judgment Cards by Citation, Title, Legal Ground, or Keyword...' : 'Search Lawyer Case Cards...',
+            placeholder: section === 'judgments' ? 'Search Judgment Cards by Citation, Title, Legal Ground, or Tag...' : 'Search Lawyer Case Cards...',
             value: query,
             onChange: (e) => setQuery(e.target.value),
-            style: { ...inp, flex: 1, background: '#f8fafc', fontSize: '15px', padding: '12px 16px' }
+            style: { ...inp, flex: 1 }
           }),
-          query ? h('button', { onClick: () => { setQuery(''); setJournal('ALL'); setStance('ALL'); }, className: 'filter-card', style: { background: 'linear-gradient(135deg, #fee2e2, #fecaca)', color: '#991b1b' } }, 'Reset All') : null
+          query ? h('button', { onClick: () => { setQuery(''); setJournal('ALL'); setStance('ALL'); }, style: { ...inp, background: '#f1f5f9', cursor: 'pointer', fontWeight: 'bold' } }, 'Clear') : null
         ),
-
-        section === 'judgments' ? h('div', { style: { display: 'grid', gap: '16px' } },
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' } },
-            h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
-              h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Law Report Cards'),
-              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-                ['ALL', 'SCMR', 'PLD', 'MLD', 'CLC', 'YLR', 'PCrLJ'].map((j, i) =>
-                  h('div', {
-                    key: j,
-                    onClick: () => setJournal(j),
-                    className: 'filter-card',
-                    style: {
-                      background: journal === j ? 'linear-gradient(135deg, #1e3a8a, #4f46e5)' : CARD_THEMES.at(i % CARD_THEMES.length),
-                      color: journal === j ? '#fff' : '#0f172a',
-                      outline: journal === j ? '3px solid #f59e0b' : 'none'
-                    }
-                  }, j)
-                )
+        section === 'judgments' ? h('div', null,
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' } },
+            h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+              ['ALL', 'SCMR', 'PLD', 'MLD', 'CLC', 'YLR', 'PCrLJ'].map((j) =>
+                h('button', {
+                  key: j,
+                  onClick: () => setJournal(j),
+                  style: { padding: '6px 13px', borderRadius: '20px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', background: journal === j ? 'linear-gradient(135deg, #4f46e5, #db2777)' : '#f1f5f9', color: journal === j ? '#fff' : '#334155' }
+                }, j)
               )
             ),
-            h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
-              h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Precedent Stance Cards'),
-              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-                ['ALL', 'FOR', 'AGAINST'].map((st) =>
-                  h('div', {
-                    key: st,
-                    onClick: () => setStance(st),
-                    className: 'filter-card',
-                    style: {
-                      background: stance === st
-                        ? (st === 'FOR' ? 'linear-gradient(135deg, #059669, #10b981)' : st === 'AGAINST' ? 'linear-gradient(135deg, #dc2626, #f43f5e)' : 'linear-gradient(135deg, #0f172a, #334155)')
-                        : (st === 'FOR' ? 'linear-gradient(135deg, #d1fae5, #a7f3d0)' : st === 'AGAINST' ? 'linear-gradient(135deg, #fee2e2, #fecaca)' : 'linear-gradient(135deg, #e2e8f0, #cbd5e1)'),
-                      color: stance === st ? '#fff' : '#0f172a',
-                      outline: stance === st ? '3px solid #f59e0b' : 'none'
-                    }
-                  }, st === 'ALL' ? 'All Stances' : st)
-                )
+            h('div', { style: { display: 'flex', gap: '6px' } },
+              ['ALL', 'FOR', 'AGAINST'].map((st) =>
+                h('button', {
+                  key: st,
+                  onClick: () => setStance(st),
+                  style: {
+                    padding: '6px 14px',
+                    borderRadius: '20px',
+                    border: 'none',
+                    fontWeight: 'bold',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    background: stance === st ? (st === 'FOR' ? '#059669' : st === 'AGAINST' ? '#dc2626' : '#0f172a') : '#e2e8f0',
+                    color: stance === st ? '#fff' : '#1e293b'
+                  }
+                }, st === 'ALL' ? 'All Stances' : st)
               )
             )
           ),
-
-          h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
-            h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Smart Legal Ground Cards (Click to Filter)'),
-            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-              TAXONOMY_TAGS.map((t, idx) => {
-                const isActive = query.toLowerCase() === t.q;
-                return h('div', {
-                  key: t.label,
-                  onClick: () => setQuery(isActive ? '' : t.q),
-                  className: 'filter-card',
-                  style: {
-                    background: isActive ? 'linear-gradient(135deg, #7c3aed, #db2777)' : CARD_THEMES.at((idx + 1) % CARD_THEMES.length),
-                    color: isActive ? '#fff' : '#1e1b4b',
-                    outline: isActive ? '3px solid #f59e0b' : 'none'
-                  }
-                }, t.label);
-              })
+          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+            h('span', { style: { fontSize: '12px', fontWeight: 'bold', color: '#64748b' } }, 'Smart Tags:'),
+            TAXONOMY_TAGS.map((t) =>
+              h('button', {
+                key: t.label,
+                onClick: () => setQuery(query.toLowerCase() === t.q ? '' : t.q),
+                style: { padding: '4px 10px', borderRadius: '14px', border: '1px solid #cbd5e1', background: query.toLowerCase() === t.q ? '#e0e7ff' : '#f8fafc', fontSize: '12px', cursor: 'pointer', color: '#1e3a8a', fontWeight: '600' }
+              }, t.label)
             )
           )
         ) : null
