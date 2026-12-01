@@ -7,22 +7,10 @@ body {
 
 .hero-card {
   border-radius: 18px;
-  padding: 26px;
+  padding: 24px;
   color: #ffffff;
   cursor: pointer;
-  transform: perspective(1000px) rotateY(0deg);
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
-}
-
-.hero-card:hover {
-  transform: perspective(1000px) rotateY(360deg) translateY(-8px) scale(1.03);
-  box-shadow: 0 22px 42px rgba(30, 58, 138, 0.32);
-}
-
-.hero-card-alt:hover {
-  transform: perspective(1000px) rotateY(-360deg) translateY(-8px) scale(1.03);
-  box-shadow: 0 22px 42px rgba(180, 83, 9, 0.32);
 }
 
 .filter-card {
@@ -33,39 +21,73 @@ body {
   font-size: 12px;
   border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-  transform: perspective(800px) rotateY(0deg);
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, filter 0.25s ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.2s ease;
 }
 
 .filter-card:hover {
-  transform: perspective(800px) rotateY(360deg) translateY(-4px) scale(1.08);
-  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.28);
-  filter: brightness(1.05);
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 18px rgba(79, 70, 229, 0.2);
+  filter: brightness(1.03);
 }
 
+/* Main Judgment & Case Cards: gentler speed & shorter timing (0.4s - 0.55s) */
 .law-card {
-  border-radius: 16px;
-  padding: 18px;
+  border-radius: 18px;
+  padding: 14px;
   cursor: pointer;
-  transform: perspective(1000px) rotateY(0deg);
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, filter 0.3s ease;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  transform-origin: center center;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  position: relative;
+  z-index: 1;
 }
 
-.law-card:nth-child(odd):hover {
-  transform: perspective(1000px) rotateY(360deg) translateY(-8px) scale(1.03);
-  box-shadow: 0 18px 36px rgba(79, 70, 229, 0.28);
-  filter: brightness(1.04);
+.law-card:hover { z-index: 10; }
+
+.law-card:nth-child(4n+1) { transition: transform 0.4s ease-out, box-shadow 0.3s ease; }
+.law-card:nth-child(4n+1):hover { transform: perspective(1000px) rotateY(14deg) scale(1.04); box-shadow: 0 16px 30px rgba(79, 70, 229, 0.24); }
+
+.law-card:nth-child(4n+2) { transition: transform 0.55s ease-out, box-shadow 0.35s ease; }
+.law-card:nth-child(4n+2):hover { transform: perspective(1000px) rotateY(-14deg) scale(1.04); box-shadow: 0 16px 30px rgba(217, 119, 6, 0.24); }
+
+.law-card:nth-child(4n+3) { transition: transform 0.45s ease-out, box-shadow 0.3s ease; }
+.law-card:nth-child(4n+3):hover { transform: perspective(1000px) rotateX(10deg) scale(1.04); box-shadow: 0 16px 30px rgba(5, 150, 105, 0.24); }
+
+.law-card:nth-child(4n+4) { transition: transform 0.5s ease-out, box-shadow 0.35s ease; }
+.law-card:nth-child(4n+4):hover { transform: perspective(1000px) rotateX(-10deg) scale(1.04); box-shadow: 0 16px 30px rgba(219, 39, 119, 0.24); }
+
+/* 3 Distinct Mini-Cards inside each Main Card */
+.mini-card-top {
+  background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(241,245,249,0.88));
+  border-radius: 11px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
-.law-card:nth-child(even):hover {
-  transform: perspective(1000px) rotateY(-360deg) translateY(-8px) scale(1.03);
-  box-shadow: 0 18px 36px rgba(217, 119, 6, 0.28);
-  filter: brightness(1.04);
+.mini-card-mid {
+  background: linear-gradient(135deg, rgba(255,255,255,0.96), rgba(238,242,255,0.9));
+  border-radius: 11px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.mini-card-bot {
+  background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(254,243,199,0.75));
+  border-radius: 11px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 @media print {
