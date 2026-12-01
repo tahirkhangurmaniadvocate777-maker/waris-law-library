@@ -10,7 +10,19 @@ body {
   padding: 26px;
   color: #ffffff;
   cursor: pointer;
+  transform: perspective(1000px) rotateY(0deg);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+}
+
+.hero-card:hover {
+  transform: perspective(1000px) rotateY(360deg) translateY(-8px) scale(1.03);
+  box-shadow: 0 22px 42px rgba(30, 58, 138, 0.32);
+}
+
+.hero-card-alt:hover {
+  transform: perspective(1000px) rotateY(-360deg) translateY(-8px) scale(1.03);
+  box-shadow: 0 22px 42px rgba(180, 83, 9, 0.32);
 }
 
 .filter-card {
@@ -21,54 +33,39 @@ body {
   font-size: 12px;
   border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transform: perspective(800px) rotateY(0deg);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, filter 0.25s ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.filter-card:hover {
+  transform: perspective(800px) rotateY(360deg) translateY(-4px) scale(1.08);
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.28);
+  filter: brightness(1.05);
 }
 
 .law-card {
   border-radius: 16px;
   padding: 18px;
   cursor: pointer;
+  transform: perspective(1000px) rotateY(0deg);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, filter 0.3s ease;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  transform-style: preserve-3d;
+  border: 2px solid rgba(255, 255, 255, 0.85);
 }
 
-/* Card 1, 5, 9...: Fast clockwise 3D horizontal revolve */
-.law-card:nth-child(4n+1) {
-  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease;
-}
-.law-card:nth-child(4n+1):hover {
-  transform: perspective(1000px) rotateY(360deg) translateY(-10px) scale(1.03);
-  box-shadow: 0 20px 38px rgba(79, 70, 229, 0.3);
+.law-card:nth-child(odd):hover {
+  transform: perspective(1000px) rotateY(360deg) translateY(-8px) scale(1.03);
+  box-shadow: 0 18px 36px rgba(79, 70, 229, 0.28);
+  filter: brightness(1.04);
 }
 
-/* Card 2, 6, 10...: Smooth slow counter-clockwise diagonal revolve */
-.law-card:nth-child(4n+2) {
-  transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
-}
-.law-card:nth-child(4n+2):hover {
-  transform: perspective(1000px) rotateY(-360deg) rotateZ(2deg) translateY(-12px) scale(1.04);
-  box-shadow: 0 22px 40px rgba(217, 119, 6, 0.3);
-}
-
-/* Card 3, 7, 11...: Medium-speed vertical 3D somersault revolve */
-.law-card:nth-child(4n+3) {
-  transition: transform 0.85s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease;
-}
-.law-card:nth-child(4n+3):hover {
-  transform: perspective(1000px) rotateX(360deg) translateY(-9px) scale(1.03);
-  box-shadow: 0 20px 38px rgba(5, 150, 105, 0.3);
-}
-
-/* Card 4, 8, 12...: Elastic 3D spin with opposite tilt */
-.law-card:nth-child(4n+4) {
-  transition: transform 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
-}
-.law-card:nth-child(4n+4):hover {
-  transform: perspective(1000px) rotateY(360deg) rotateZ(-2.5deg) translateY(-11px) scale(1.035);
-  box-shadow: 0 22px 40px rgba(219, 39, 119, 0.3);
+.law-card:nth-child(even):hover {
+  transform: perspective(1000px) rotateY(-360deg) translateY(-8px) scale(1.03);
+  box-shadow: 0 18px 36px rgba(217, 119, 6, 0.28);
+  filter: brightness(1.04);
 }
 
 @media print {
