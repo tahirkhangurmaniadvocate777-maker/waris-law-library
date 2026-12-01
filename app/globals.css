@@ -14,19 +14,21 @@ body {
 }
 
 .filter-card {
-  border-radius: 12px;
-  padding: 8px 14px;
+  border-radius: 20px;
+  padding: 6px 13px;
   cursor: pointer;
   font-weight: 700;
   font-size: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  border: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Main Card (e.g. 2011 SCMR 208): expands equally in all directions & revolves at varied speeds */
+.filter-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+/* Main Judgment & Case Cards: gentler speed & shorter timing (0.4s - 0.55s) */
 .law-card {
   border-radius: 18px;
   padding: 14px;
@@ -43,17 +45,17 @@ body {
 
 .law-card:hover { z-index: 10; }
 
-.law-card:nth-child(4n+1) { transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease; }
-.law-card:nth-child(4n+1):hover { transform: perspective(1000px) rotateY(360deg) scale(1.07); box-shadow: 0 18px 36px rgba(79, 70, 229, 0.3); }
+.law-card:nth-child(4n+1) { transition: transform 0.4s ease-out, box-shadow 0.3s ease; }
+.law-card:nth-child(4n+1):hover { transform: perspective(1000px) rotateY(14deg) scale(1.04); box-shadow: 0 16px 30px rgba(79, 70, 229, 0.24); }
 
-.law-card:nth-child(4n+2) { transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease; }
-.law-card:nth-child(4n+2):hover { transform: perspective(1000px) rotateY(-360deg) scale(1.07); box-shadow: 0 18px 36px rgba(217, 119, 6, 0.3); }
+.law-card:nth-child(4n+2) { transition: transform 0.55s ease-out, box-shadow 0.35s ease; }
+.law-card:nth-child(4n+2):hover { transform: perspective(1000px) rotateY(-14deg) scale(1.04); box-shadow: 0 16px 30px rgba(217, 119, 6, 0.24); }
 
-.law-card:nth-child(4n+3) { transition: transform 0.85s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.4s ease; }
-.law-card:nth-child(4n+3):hover { transform: perspective(1000px) rotateX(360deg) scale(1.07); box-shadow: 0 18px 36px rgba(5, 150, 105, 0.3); }
+.law-card:nth-child(4n+3) { transition: transform 0.45s ease-out, box-shadow 0.3s ease; }
+.law-card:nth-child(4n+3):hover { transform: perspective(1000px) rotateX(10deg) scale(1.04); box-shadow: 0 16px 30px rgba(5, 150, 105, 0.24); }
 
-.law-card:nth-child(4n+4) { transition: transform 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease; }
-.law-card:nth-child(4n+4):hover { transform: perspective(1000px) rotateX(-360deg) scale(1.07); box-shadow: 0 18px 36px rgba(219, 39, 119, 0.3); }
+.law-card:nth-child(4n+4) { transition: transform 0.5s ease-out, box-shadow 0.35s ease; }
+.law-card:nth-child(4n+4):hover { transform: perspective(1000px) rotateX(-10deg) scale(1.04); box-shadow: 0 16px 30px rgba(219, 39, 119, 0.24); }
 
 /* 3 Distinct Mini-Cards inside each Main Card */
 .mini-card-top {
