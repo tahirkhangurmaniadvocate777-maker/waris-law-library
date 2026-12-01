@@ -24,6 +24,32 @@ body {
   box-shadow: 0 22px 40px rgba(180, 83, 9, 0.28);
 }
 
+.filter-card {
+  border-radius: 12px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, filter 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-card:nth-child(odd):hover {
+  transform: translateY(-5px) rotate(2.5deg) scale(1.06);
+  box-shadow: 0 12px 22px rgba(79, 70, 229, 0.25);
+  filter: brightness(1.04);
+}
+
+.filter-card:nth-child(even):hover {
+  transform: translateY(-5px) rotate(-2.5deg) scale(1.06);
+  box-shadow: 0 12px 22px rgba(217, 119, 6, 0.25);
+  filter: brightness(1.04);
+}
+
 .law-card {
   border-radius: 16px;
   padding: 18px;

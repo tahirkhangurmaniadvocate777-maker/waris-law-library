@@ -43,23 +43,8 @@ export default function DigitalChambers() {
   const [onlineQ, setOnlineQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
-  const [manualJ, setManualJ] = useState({
-    id: '',
-    title: '',
-    court: 'Supreme Court of Pakistan',
-    topic_or_ground: '',
-    pdf_url: '',
-    full_text: ''
-  });
-  const [regForm, setRegForm] = useState({
-    case_no: '',
-    parties: '',
-    court_name: 'District & Sessions Court, DG Khan',
-    next_date: '',
-    stage: 'Arguments / Evidence',
-    linked_citation: '',
-    notes: ''
-  });
+  const [manualJ, setManualJ] = useState({ id: '', title: '', court: 'Supreme Court of Pakistan', topic_or_ground: '', pdf_url: '', full_text: '' });
+  const [regForm, setRegForm] = useState({ case_no: '', parties: '', court_name: 'District & Sessions Court, DG Khan', next_date: '', stage: 'Arguments / Evidence', linked_citation: '', notes: '' });
 
   useEffect(() => {
     syncOfflineLibrary().then(loadLocal);
@@ -111,26 +96,19 @@ export default function DigitalChambers() {
     e.preventDefault();
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) alert(error.message);
-    else {
-      setUser(data.user);
-      setShowAdmin(true);
-    }
+    else { setUser(data.user); setShowAdmin(true); }
   }
 
   async function saveJudgments(list) {
     await db.cases.bulkPut(list);
-    if (navigator.onLine) {
-      try { await supabase.from('cases').upsert(list); } catch (e) {}
-    }
+    if (navigator.onLine) { try { await supabase.from('cases').upsert(list); } catch (e) {} }
     await loadLocal();
   }
 
   async function deleteJudgment(id) {
     if (!user || !confirm('Delete this judgment?')) return;
     await db.cases.delete(id);
-    if (navigator.onLine) {
-      try { await supabase.from('cases').delete().eq('id', id); } catch (e) {}
-    }
+    if (navigator.onLine) { try { await supabase.from('cases').delete().eq('id', id); } catch (e) {} }
     setReadingItem(null);
     await loadLocal();
   }
@@ -141,21 +119,11 @@ export default function DigitalChambers() {
     setLoading(true);
     setStatusMsg('Searching Pakistani courts & codes...');
     try {
-      const r = await fetch('/api/search-judgments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: onlineQ })
-      });
+      const r = await fetch('/api/search-judgments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: onlineQ }) });
       const d = await r.json();
-      if (d.cases?.length) {
-        await saveJudgments(d.cases);
-        setStatusMsg(d.message);
-      } else {
-        setStatusMsg(d.message || 'No matches found.');
-      }
-    } catch (err) {
-      setStatusMsg('Error: ' + err.message);
-    }
+      if (d.cases?.length) { await saveJudgments(d.cases); setStatusMsg(d.message); }
+      else setStatusMsg(d.message || 'No matches found.');
+    } catch (err) { setStatusMsg('Error: ' + err.message); }
     setLoading(false);
   }
 
@@ -185,36 +153,22 @@ export default function DigitalChambers() {
 
   function exportBackup(format) {
     const payload = { exported_at: new Date().toISOString(), judgments: cases, lawyer_cases: regList };
-    let content = '';
-    let mime = 'application/json';
-    let ext = 'json';
-    if (format === 'csv') {
-      mime = 'text/csv;charset=utf-8;';
-      ext = 'csv';
-      const rows = [['Type', 'ID_or_CaseNo', 'Title_or_Parties', 'Court', 'Ground_or_Stage', 'Details']];
-      for (const c of cases) rows.push(['Judgment', c.id, c.title, c.court, c.topic_or_ground, (c.full_text || '').replace(/\r?\n/g, ' ')]);
-      for (const r of regList) rows.push(['LawyerCase', r.case_no, r.parties, r.court_name, r.stage + ' ' + (r.next_date || ''), (r.notes || '').replace(/\r?\n/g, ' ')]);
-      content = rows.map((row) => row.map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
-    } else {
-      content = JSON.stringify(payload, null, 2);
-    }
-    const blob = new Blob([content], { type: mime });
+    let content = format === 'csv'
+      ? [['Type', 'ID', 'Title', 'Court', 'Ground', 'Details'], ...cases.map((c) => ['Judgment', c.id, c.title, c.court, c.topic_or_ground, (c.full_text || '').replace(/\r?\n/g, ' ')]), ...regList.map((r) => ['Case', r.case_no, r.parties, r.court_name, r.stage, (r.notes || '').replace(/\r?\n/g, ' ')])].map((row) => row.map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n')
+      : JSON.stringify(payload, null, 2);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'waris-law-chambers-backup.' + ext;
+    a.href = URL.createObjectURL(new Blob([content], { type: format === 'csv' ? 'text/csv' : 'application/json' }));
+    a.download = 'waris-law-chambers-backup.' + format;
     a.click();
   }
   const inp = { padding: '10px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' };
 
   return h('div', { style: { minHeight: '100vh', paddingBottom: '40px' } },
-    h('header', {
-      className: 'no-print',
-      style: { background: 'linear-gradient(120deg, #0f172a 0%, #1e3a8a 55%, #7c2d12 100%)', color: '#fff', padding: '22px 20px', boxShadow: '0 6px 20px rgba(15, 23, 42, 0.25)' }
-    },
+    h('header', { className: 'no-print', style: { background: 'linear-gradient(120deg, #0f172a 0%, #1e3a8a 55%, #7c2d12 100%)', color: '#fff', padding: '22px 20px', boxShadow: '0 6px 20px rgba(15, 23, 42, 0.25)' } },
       h('div', { style: { maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' } },
         h('div', null,
           h('h1', { style: { margin: 0, fontSize: '23px', fontFamily: 'Georgia, serif' } }, 'WARIS LAW FIRM — DIGITAL CHAMBERS'),
-          h('p', { style: { margin: '4px 0 0', fontSize: '13px', color: '#fde68a' } }, 'Offline Case Law & Lawyer Register (v12.5)')
+          h('p', { style: { margin: '4px 0 0', fontSize: '13px', color: '#fde68a' } }, 'Offline Case Law & Lawyer Register (v13.0)')
         ),
         h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } },
           h('button', { onClick: () => window.print(), style: { padding: '8px 16px', borderRadius: '20px', border: 'none', background: '#10b981', color: '#fff', fontWeight: 'bold', cursor: 'pointer' } }, 'Print Page'),
@@ -234,8 +188,8 @@ export default function DigitalChambers() {
           h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' } },
             h('h2', { style: { margin: 0, fontSize: '18px', color: '#b45309' } }, 'Authorized Admin Controls'),
             h('div', { style: { display: 'flex', gap: '8px' } },
-              h('button', { onClick: () => exportBackup('json'), style: { ...inp, background: '#0f172a', color: '#fff', fontWeight: 'bold', cursor: 'pointer' } }, 'Export JSON Backup'),
-              h('button', { onClick: () => exportBackup('csv'), style: { ...inp, background: '#059669', color: '#fff', fontWeight: 'bold', cursor: 'pointer' } }, 'Export Excel CSV')
+              h('button', { onClick: () => exportBackup('json'), style: { ...inp, background: '#0f172a', color: '#fff', fontWeight: 'bold', cursor: 'pointer' } }, 'Export JSON'),
+              h('button', { onClick: () => exportBackup('csv'), style: { ...inp, background: '#059669', color: '#fff', fontWeight: 'bold', cursor: 'pointer' } }, 'Export CSV')
             )
           ),
           h('form', { onSubmit: autoSearch, style: { display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '18px', padding: '14px', background: '#eff6ff', borderRadius: '12px' } },
@@ -247,7 +201,7 @@ export default function DigitalChambers() {
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' } },
             h('form', { onSubmit: addJudgmentManual, style: { display: 'grid', gap: '8px', padding: '14px', background: '#fefce8', borderRadius: '12px' } },
               h('strong', { style: { fontSize: '14px', color: '#854d0e' } }, '2. Add Card to Judgment Registerer'),
-              h('input', { placeholder: 'Citation ID (e.g. 2026 SCMR 112)', value: manualJ.id, onChange: (e) => setManualJ({ ...manualJ, id: e.target.value }), required: true, style: inp }),
+              h('input', { placeholder: 'Citation ID', value: manualJ.id, onChange: (e) => setManualJ({ ...manualJ, id: e.target.value }), required: true, style: inp }),
               h('input', { placeholder: 'Case Title', value: manualJ.title, onChange: (e) => setManualJ({ ...manualJ, title: e.target.value }), required: true, style: inp }),
               h('input', { placeholder: 'Court Name', value: manualJ.court, onChange: (e) => setManualJ({ ...manualJ, court: e.target.value }), style: inp }),
               h('input', { placeholder: 'Topic / Legal Ground', value: manualJ.topic_or_ground, onChange: (e) => setManualJ({ ...manualJ, topic_or_ground: e.target.value }), required: true, style: inp }),
@@ -296,68 +250,87 @@ export default function DigitalChambers() {
           h('p', { style: { margin: 0, fontSize: '14px', opacity: 0.92 } }, 'SCMR, PLD, MLD, CLC, YLR & PCrLJ precedent cards offline. Click any card to read or print.')
         )
       ),
-      // SEARCH + JOURNAL + FOR/AGAINST + SMART TAXONOMY TAGS
-      h('section', { className: 'no-print', style: { background: '#fff', padding: '18px', borderRadius: '16px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', marginBottom: '24px' } },
-        h('div', { style: { display: 'flex', gap: '8px', marginBottom: section === 'judgments' ? '12px' : 0 } },
+
+      // DISTINCT 3-ZONE SEARCH ENGINE WITH COLORFUL ROTATING MINI-CARDS
+      h('section', { className: 'no-print', style: { background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)', padding: '20px', borderRadius: '20px', boxShadow: '0 8px 28px rgba(15, 23, 42, 0.08)', marginBottom: '26px', border: '1px solid #e2e8f0' } },
+        h('div', { style: { display: 'flex', gap: '10px', marginBottom: section === 'judgments' ? '18px' : 0 } },
           h('input', {
             type: 'text',
-            placeholder: section === 'judgments' ? 'Search Judgment Cards by Citation, Title, Legal Ground, or Tag...' : 'Search Lawyer Case Cards...',
+            placeholder: section === 'judgments' ? 'Search Judgment Cards by Citation, Title, Legal Ground, or Keyword...' : 'Search Lawyer Case Cards...',
             value: query,
             onChange: (e) => setQuery(e.target.value),
-            style: { ...inp, flex: 1 }
+            style: { ...inp, flex: 1, background: '#f8fafc', fontSize: '15px', padding: '12px 16px' }
           }),
-          query ? h('button', { onClick: () => setQuery(''), style: { ...inp, background: '#f1f5f9', cursor: 'pointer', fontWeight: 'bold' } }, 'Clear') : null
+          query ? h('button', { onClick: () => { setQuery(''); setJournal('ALL'); setStance('ALL'); }, className: 'filter-card', style: { background: 'linear-gradient(135deg, #fee2e2, #fecaca)', color: '#991b1b' } }, 'Reset All') : null
         ),
-        section === 'judgments' ? h('div', null,
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' } },
-            h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-              ['ALL', 'SCMR', 'PLD', 'MLD', 'CLC', 'YLR', 'PCrLJ'].map((j) =>
-                h('button', {
-                  key: j,
-                  onClick: () => setJournal(j),
-                  style: { padding: '6px 13px', borderRadius: '20px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', background: journal === j ? 'linear-gradient(135deg, #4f46e5, #db2777)' : '#f1f5f9', color: journal === j ? '#fff' : '#334155' }
-                }, j)
+
+        section === 'judgments' ? h('div', { style: { display: 'grid', gap: '16px' } },
+          h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' } },
+            h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
+              h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Law Report Cards'),
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                ['ALL', 'SCMR', 'PLD', 'MLD', 'CLC', 'YLR', 'PCrLJ'].map((j, i) =>
+                  h('div', {
+                    key: j,
+                    onClick: () => setJournal(j),
+                    className: 'filter-card',
+                    style: {
+                      background: journal === j ? 'linear-gradient(135deg, #1e3a8a, #4f46e5)' : CARD_THEMES.at(i % CARD_THEMES.length),
+                      color: journal === j ? '#fff' : '#0f172a',
+                      outline: journal === j ? '3px solid #f59e0b' : 'none'
+                    }
+                  }, j)
+                )
               )
             ),
-            h('div', { style: { display: 'flex', gap: '6px' } },
-              ['ALL', 'FOR', 'AGAINST'].map((st) =>
-                h('button', {
-                  key: st,
-                  onClick: () => setStance(st),
-                  style: {
-                    padding: '6px 14px',
-                    borderRadius: '20px',
-                    border: 'none',
-                    fontWeight: 'bold',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    background: stance === st ? (st === 'FOR' ? '#059669' : st === 'AGAINST' ? '#dc2626' : '#0f172a') : '#e2e8f0',
-                    color: stance === st ? '#fff' : '#1e293b'
-                  }
-                }, st === 'ALL' ? 'All Stances' : st)
+            h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
+              h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Precedent Stance Cards'),
+              h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                ['ALL', 'FOR', 'AGAINST'].map((st) =>
+                  h('div', {
+                    key: st,
+                    onClick: () => setStance(st),
+                    className: 'filter-card',
+                    style: {
+                      background: stance === st
+                        ? (st === 'FOR' ? 'linear-gradient(135deg, #059669, #10b981)' : st === 'AGAINST' ? 'linear-gradient(135deg, #dc2626, #f43f5e)' : 'linear-gradient(135deg, #0f172a, #334155)')
+                        : (st === 'FOR' ? 'linear-gradient(135deg, #d1fae5, #a7f3d0)' : st === 'AGAINST' ? 'linear-gradient(135deg, #fee2e2, #fecaca)' : 'linear-gradient(135deg, #e2e8f0, #cbd5e1)'),
+                      color: stance === st ? '#fff' : '#0f172a',
+                      outline: stance === st ? '3px solid #f59e0b' : 'none'
+                    }
+                  }, st === 'ALL' ? 'All Stances' : st)
+                )
               )
             )
           ),
-          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
-            h('span', { style: { fontSize: '12px', fontWeight: 'bold', color: '#64748b' } }, 'Smart Tags:'),
-            TAXONOMY_TAGS.map((t) =>
-              h('button', {
-                key: t.label,
-                onClick: () => setQuery(t.q),
-                style: { padding: '4px 10px', borderRadius: '14px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12px', cursor: 'pointer', color: '#1e3a8a', fontWeight: '600' }
-              }, t.label)
+
+          h('div', { style: { background: '#f8fafc', padding: '12px', borderRadius: '14px', border: '1px solid #e2e8f0' } },
+            h('div', { style: { fontSize: '11px', fontWeight: 'bold', color: '#475569', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' } }, 'Smart Legal Ground Cards (Click to Filter)'),
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              TAXONOMY_TAGS.map((t, idx) => {
+                const isActive = query.toLowerCase() === t.q;
+                return h('div', {
+                  key: t.label,
+                  onClick: () => setQuery(isActive ? '' : t.q),
+                  className: 'filter-card',
+                  style: {
+                    background: isActive ? 'linear-gradient(135deg, #7c3aed, #db2777)' : CARD_THEMES.at((idx + 1) % CARD_THEMES.length),
+                    color: isActive ? '#fff' : '#1e1b4b',
+                    outline: isActive ? '3px solid #f59e0b' : 'none'
+                  }
+                }, t.label);
+              })
             )
           )
         ) : null
       ),
 
-      // FULL READER CARD (READ & PRINT ONLY FOR PUBLIC)
       readingItem ? h('article', { className: 'print-sheet', style: { background: '#fff', borderRadius: '18px', padding: '28px', marginBottom: '26px', boxShadow: '0 14px 35px rgba(15, 23, 42, 0.14)', borderTop: '6px solid #4f46e5' } },
         h('div', { className: 'no-print', style: { display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' } },
-          h('button', { onClick: () => setReadingItem(null), style: { ...inp, background: '#f1f5f9', fontWeight: 'bold', cursor: 'pointer' } }, 'Back to Cards'),
+          h('button', { onClick: () => setReadingItem(null), className: 'filter-card', style: { background: '#f1f5f9', color: '#0f172a' } }, 'Back to Cards'),
           h('div', { style: { display: 'flex', gap: '10px' } },
-            h('button', { onClick: () => window.print(), style: { ...inp, background: 'linear-gradient(135deg, #059669, #0284c7)', color: '#fff', border: 'none', fontWeight: 'bold', cursor: 'pointer' } }, 'Print Card'),
-            user ? h('button', { onClick: () => readingItem.isLawyerCase ? deleteLawyerCase(readingItem.id) : deleteJudgment(readingItem.id), style: { ...inp, background: '#fee2e2', color: '#b91c1c', border: 'none', fontWeight: 'bold', cursor: 'pointer' } }, 'Delete (Admin)') : null
+            h('button', { onClick: () => window.print(), className: 'filter-card', style: { background: 'linear-gradient(135deg, #059669, #0284c7)', color: '#fff' } }, 'Print Card'),
+            user ? h('button', { onClick: () => readingItem.isLawyerCase ? deleteLawyerCase(readingItem.id) : deleteJudgment(readingItem.id), className: 'filter-card', style: { background: '#fee2e2', color: '#b91c1c' } }, 'Delete (Admin)') : null
           )
         ),
         h('span', { style: { background: '#e0e7ff', color: '#3730a3', padding: '5px 12px', borderRadius: '14px', fontSize: '12px', fontWeight: 'bold' } }, readingItem.badge),
@@ -366,7 +339,6 @@ export default function DigitalChambers() {
         h('div', { dir: 'auto', style: { fontSize: '16px', lineHeight: '1.8', whiteSpace: 'pre-wrap', borderTop: '1px solid #e2e8f0', paddingTop: '16px' } }, readingItem.body)
       ) : null,
 
-      // GRID OF CHARMING MOVING & ROTATING CARDS
       !readingItem ? (
         section === 'judgments'
           ? (filteredJudgments.length === 0
@@ -415,6 +387,5 @@ export default function DigitalChambers() {
     )
   );
 }
-
 
 
