@@ -234,7 +234,7 @@ export default function CaseLawLibrary() {
       h('div', { style: { maxWidth: '1200px', margin: '0 auto' } },
         h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingBottom: '16px' } },
           h('div', null,
-Use code with caution.
+
 h('h1', { style: { margin: 0, fontSize: '21px', fontFamily: 'Georgia, serif', letterSpacing: '0.4px' } }, 'WARIS LAW FIRM — DIGITAL CHAMBERS'),
 h('p', { style: { margin: '4px 0 0', fontSize: '12px', color: '#cbd5e1' } }, 'Offline Case Law Library & Lawyer's Judgment Register (v11.0)')
 ),
